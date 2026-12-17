@@ -12,10 +12,10 @@ ln -sf "$DATA_DIR/jobfinder.db" jobfinder.db
 # Runs for the whole container lifetime, independent of the scrape/deploy
 # loop below -- reads jobfinder.db.run-lock/.scrape-progress.json (see
 # engine.py) to answer "is it scraping right now, and how far along," which
-# was previously only visible by tailing container logs. Not on the public
-# internet: reachable only from wherever this box's own ports already are
-# (a private network) via docker-compose.yml's port mapping, no auth needed
-# since it exposes board health/progress only, never job content.
+# was previously only visible by tailing container logs. It binds loopback
+# unless JOBFINDER_STATUS_HOST says otherwise, and a non-loopback bind needs
+# JOBFINDER_STATUS_TOKEN (see docker-compose.yml). If it refuses to start,
+# only the status page is missing; the loop below keeps running.
 python -m jobfinder.status_server &
 
 INTERVAL="${JOBFINDER_INTERVAL_SECONDS:-86400}"

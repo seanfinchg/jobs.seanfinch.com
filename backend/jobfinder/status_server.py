@@ -1,22 +1,29 @@
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sqlite3
+import sys
 import time
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TypedDict
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import TypeAdapter, ValidationError
 
 from jobfinder.engine import DB_PATH, RUN_LOCK_MAX_AGE_SECONDS
 
-# Not on the public internet -- no auth, no personal data (board health and
-# scrape progress only, never job content or the answer bank). Meant to be
-# reachable only from a private network; never expose this port publicly.
+# Board health and scrape progress only, never job content or the answer bank.
+# Binds to loopback by default. To listen on another interface (for example
+# 0.0.0.0 inside the Docker container, so the published port can reach it),
+# set JOBFINDER_STATUS_HOST; a non-loopback host also requires
+# JOBFINDER_STATUS_TOKEN, sent as "Authorization: Bearer <token>" or ?token=.
 PORT = int(os.environ.get("JOBFINDER_STATUS_PORT", "8787"))
+DEFAULT_HOST = "127.0.0.1"
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 LOCK_PATH = Path(str(DB_PATH) + ".run-lock")
 PROGRESS_PATH = Path(str(DB_PATH) + ".scrape-progress.json")
@@ -233,13 +240,58 @@ h1 {{ font-size: 1.3rem; }} h2 {{ font-size: 1rem; color: #aaa; margin-top: 2rem
 </body></html>"""
 
 
+class StatusServerConfigError(ValueError):
+    """The bind settings are unsafe: a non-loopback host without a token."""
+
+
+def resolve_bind(env: dict[str, str] | None = None) -> tuple[str, str | None]:
+    """Return (host, token) from the environment. Loopback needs no token;
+    any other host refuses to start without one."""
+    env = dict(os.environ) if env is None else env
+    host = env.get("JOBFINDER_STATUS_HOST", "").strip() or DEFAULT_HOST
+    token = env.get("JOBFINDER_STATUS_TOKEN", "").strip() or None
+    if host not in LOOPBACK_HOSTS and token is None:
+        raise StatusServerConfigError(
+            f"JOBFINDER_STATUS_HOST={host} is not loopback; set JOBFINDER_STATUS_TOKEN "
+            "so the status page is not readable without auth"
+        )
+    return host, token
+
+
+def is_authorized(token: str | None, authorization: str | None, path: str) -> bool:
+    """True when no token is configured, or the request carries it as a Bearer
+    header or a ?token= query parameter. Compared in constant time."""
+    if token is None:
+        return True
+    expected = token.encode("utf-8")
+    if authorization and authorization.startswith("Bearer "):
+        presented = authorization[len("Bearer ") :].strip().encode("utf-8")
+        if hmac.compare_digest(presented, expected):
+            return True
+    for candidate in parse_qs(urlsplit(path).query).get("token", []):
+        if hmac.compare_digest(candidate.encode("utf-8"), expected):
+            return True
+    return False
+
+
 class _Handler(BaseHTTPRequestHandler):
+    token: str | None = None
+
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         pass  # the container's own stdout is for scrape progress, not HTTP access logs
 
     def do_GET(self) -> None:  # noqa: N802
+        if not is_authorized(self.token, self.headers.get("Authorization"), self.path):
+            body = b"unauthorized\n"
+            self.send_response(401)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("WWW-Authenticate", "Bearer")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         status = build_status()
-        if self.path == "/health.json":
+        if urlsplit(self.path).path == "/health.json":
             body = json.dumps(status).encode("utf-8")
             content_type = "application/json"
         else:
@@ -252,8 +304,18 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def make_server(host: str, port: int, token: str | None) -> ThreadingHTTPServer:
+    handler = type("_ConfiguredHandler", (_Handler,), {"token": token})
+    return ThreadingHTTPServer((host, port), handler)
+
+
 def serve() -> None:
-    ThreadingHTTPServer(("0.0.0.0", PORT), _Handler).serve_forever()  # noqa: S104
+    try:
+        host, token = resolve_bind()
+    except StatusServerConfigError as exc:
+        print(f"status server not started: {exc}", file=sys.stderr)
+        sys.exit(2)
+    make_server(host, PORT, token).serve_forever()
 
 
 if __name__ == "__main__":

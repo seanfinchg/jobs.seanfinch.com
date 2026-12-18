@@ -13,5 +13,5 @@ Pygments==2.21.0
 pyright==1.1.414
 pytest==9.2.0
 ruff==0.17.7
-types-PyYAML==6.0.12.20261206
+types-PyYAML==6.0.12.20261103
 types-requests==2.33.0.20261030

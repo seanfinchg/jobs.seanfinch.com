@@ -126,4 +126,4 @@ The site is static: `npm run build` produces `frontend/dist`, and Netlify serves
 
 ## Release flow
 
-Branches are `dev` -> `stage` -> `prod`. Merging to `prod` deploys. The maintainer does promotions; contributors only open PRs into `dev` and never need infrastructure access.
+Branches are `dev` -> `stage` -> `prod`. Merging to `prod` deploys: GitHub Actions (`.github/workflows/image.yml`) builds the container image and pushes it to GitHub's container registry as `prod`, and the maintainer's server pulls it and restarts the container between scrapes (`redeploy-watch.sh`). The server never builds from source. The maintainer does promotions; contributors only open PRs into `dev` and never need infrastructure access.

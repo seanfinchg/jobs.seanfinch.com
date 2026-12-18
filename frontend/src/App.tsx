@@ -7,6 +7,7 @@ import JobTable from "@/components/JobTable";
 import FeaturedToday from "@/components/FeaturedToday";
 import ExternalSearchLinks from "@/components/ExternalSearchLinks";
 import CompanyTracker from "@/components/CompanyTracker";
+import BuildStamp from "@/components/BuildStamp";
 import DisciplinePicker from "@/components/DisciplinePicker";
 import RolePicker from "@/components/RolePicker";
 import { buildLocationTree, locationTagsFor } from "@/lib/location";
@@ -655,6 +656,7 @@ export default function App(): React.JSX.Element {
           <a href="/llms.txt" className="underline underline-offset-4 hover:text-light-mode">
             Data / API
           </a>
+          <BuildStamp />
         </footer>
       </div>
     </div>

@@ -1,7 +1,7 @@
 name: Image
 
 # Builds the container image when prod moves and pushes it to GHCR as
-# ghcr.io/seanfinchg/jobs.seanfinch.com, tagged `prod` (what the server pulls)
+# ghcr.io/seanfinchg/jobs.seanfinch.com, tagged `latest` (what the server pulls; `prod` kept as an alias)
 # and `sha-<short>` (to pin or roll back to one commit). The server never
 # builds: redeploy-watch.sh pulls `prod` and recreates the container only when
 # the image changed. No version tag: release.yml picks YYYY.MM.N on the same
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   image:
     name: image (build, push to GHCR)
-    # A manual run from any other branch would overwrite the `prod` tag the
+    # A manual run from any other branch would overwrite the `latest` tag the
     # server deploys from.
     if: github.ref == 'refs/heads/prod'
     runs-on: ubuntu-24.04
@@ -45,6 +45,7 @@ jobs:
         with:
           images: ghcr.io/seanfinchg/jobs.seanfinch.com
           tags: |
+            type=raw,value=latest
             type=raw,value=prod
             type=sha,prefix=sha-,format=short
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

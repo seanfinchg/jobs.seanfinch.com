@@ -1,15 +1,16 @@
-# Clone this repo onto the deploy host and run `docker compose up -d --build`
-# from this directory -- NOT via a "paste YAML" app installer. Those only
-# accept YAML text with nowhere to also hand them this repo's source tree, so
-# `build: .` has nothing to build from there; it only works with a pre-built
-# `image:` reference.
-# See redeploy-watch.sh for keeping this up to date via `git pull` without
-# re-SSHing in every time. One service; the only inbound port is the status
-# dashboard below (jobfinder/status_server.py). Everything else the container
-# does is outbound-only (ATS APIs, Netlify's deploy API).
+# Runs the image GitHub Actions publishes on every push to prod
+# (.github/workflows/image.yml) -- the deploy host only pulls, never builds.
+# On the host, keep a checkout of prod and a .env (NETLIFY_AUTH_TOKEN,
+# NETLIFY_SITE_ID) in one directory. redeploy-watch.sh, run by cron, pulls the
+# image (through TrueNAS's saved ghcr.io login, or a `docker login` elsewhere)
+# and keeps the container and the checkout current.
+# To build from source locally instead, add docker-compose.build.yml.
+# One service; the only inbound port is the status dashboard below
+# (jobfinder/status_server.py). Everything else the container does is
+# outbound-only (ATS APIs, Netlify's deploy API).
 services:
   jobfinder:
-    build: .
+    image: ghcr.io/seanfinchg/jobs.seanfinch.com:prod
     restart: unless-stopped
     ports:
       # Status dashboard, published on the host's loopback only. Reach it

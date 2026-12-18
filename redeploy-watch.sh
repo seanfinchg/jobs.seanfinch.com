@@ -9,7 +9,7 @@
 # it already belongs.
 #
 # The host never builds. GitHub Actions builds the image on every push to prod
-# (.github/workflows/image.yml) and pushes it to ghcr.io as `prod`. Each run:
+# (.github/workflows/image.yml) and pushes it to ghcr.io as `latest`. Each run:
 #   1. syncs this checkout to origin/prod, so compose and this script stay
 #      current (deferred while a scrape is running);
 #   2. pulls the `prod` image: through TrueNAS's saved registry login

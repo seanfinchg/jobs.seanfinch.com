@@ -10,7 +10,7 @@
 # outbound-only (ATS APIs, Netlify's deploy API).
 services:
   jobfinder:
-    image: ghcr.io/seanfinchg/jobs.seanfinch.com:prod
+    image: ghcr.io/seanfinchg/jobs.seanfinch.com:latest
     restart: unless-stopped
     ports:
       # Status dashboard, published on the host's loopback only. Reach it

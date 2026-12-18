@@ -1,6 +1,4 @@
 #!/bin/sh
-set -eu
-
 # Run this on the deploy host itself, on a schedule (cron, every 5-10
 # minutes), not inside the app container. Recreating the container requires
 # control of the host's Docker daemon; the "obvious" way to give a container
@@ -10,75 +8,83 @@ set -eu
 # `docker compose` commands you'd type by hand keeps that privilege where
 # it already belongs.
 #
-# The host never builds and needs no git checkout: GitHub Actions builds the
-# image on every push to prod (.github/workflows/image.yml) and pushes it to
-# ghcr.io as `prod`. This only pulls that tag and recreates the container when
-# the pulled image differs from the one the container is running. Comparing
-# against the running container, not "did the pull fetch anything", means an
-# update deferred below is picked up again on the next run.
-#
-# The pull needs this host's docker logged in to ghcr.io (a read:packages
-# token) as the user cron runs this as.
+# The host never builds. GitHub Actions builds the image on every push to prod
+# (.github/workflows/image.yml) and pushes it to ghcr.io as `prod`. Each run:
+#   1. syncs this checkout to origin/prod, so compose and this script stay
+#      current (deferred while a scrape is running);
+#   2. pulls the `prod` image: through TrueNAS's saved registry login
+#      (`midclt call app.image.pull`) when midclt exists, otherwise with
+#      `docker compose pull` (then docker must be logged in to ghcr.io as the
+#      cron user);
+#   3. recreates the container when the image or the checkout changed.
+# Comparing against the running container, not "did the pull fetch anything",
+# means an update deferred below is picked up again on the next run. A failed
+# pull keeps the current container running and is retried next run, which
+# also covers the minutes between a prod merge and the image being published.
 #
 # SECURITY: whatever lands on prod is built and run on this host, with the
 # deploy credentials in .env in scope. That branch must stay protected (pull
 # request required, no force-push, only the maintainer can merge).
-SERVICE=jobfinder
-
-cd "$(dirname "$0")"
-
 # NETLIFY_AUTH_TOKEN/NETLIFY_SITE_ID come from a .env file in this same
-# directory (docker compose loads it automatically) rather than being passed
-# inline here, so a cron-triggered run picks them up the same way a manual
-# `docker compose up` would -- cron jobs don't inherit your shell
-# environment, so anything passed inline on the command line only would
-# silently vanish the moment this runs unattended.
+# directory, which git never touches (it is untracked).
+set -eu
 
-if ! docker compose pull --quiet "$SERVICE"; then
-    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) pull failed (network, or ghcr.io login missing), keeping the current container" >&2
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-prod}"
+SERVICE=jobfinder
+cd "$(dirname "$0")"
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$(pwd)"
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+scrape_running() {
+    [ -n "$(docker compose exec -T "$SERVICE" find jobfinder.db.run-lock -mmin -30 2>/dev/null || true)" ]
+}
+
+# 1. Keep the checkout (compose file, this script) on origin/prod.
+CHECKOUT_MOVED=0
+git fetch origin "$DEPLOY_BRANCH" --quiet
+LOCAL_HEAD=$(git rev-parse HEAD)
+REMOTE_HEAD=$(git rev-parse "origin/$DEPLOY_BRANCH")
+if [ "$LOCAL_HEAD" != "$REMOTE_HEAD" ]; then
+    if scrape_running; then
+        echo "$(now) $DEPLOY_BRANCH moved but a scrape is in progress, deferring"
+        exit 0
+    fi
+    echo "$(now) $DEPLOY_BRANCH moved ($LOCAL_HEAD -> $REMOTE_HEAD), syncing checkout"
+    git reset --hard "origin/$DEPLOY_BRANCH" --quiet
+    CHECKOUT_MOVED=1
+fi
+
+# 2. Pull the image.
+IMAGE=$(docker compose config --images "$SERVICE")
+if command -v midclt > /dev/null 2>&1; then
+    PULL="midclt call -j app.image.pull {\"image\":\"$IMAGE\"}"
+    pull() { midclt call -j app.image.pull "{\"image\":\"$IMAGE\"}" > /dev/null 2>&1; }
+else
+    PULL="docker compose pull $SERVICE"
+    pull() { docker compose pull --quiet "$SERVICE"; }
+fi
+if ! pull; then
+    echo "$(now) pull failed ($PULL): image not published yet, network, or registry login; keeping the current container" >&2
     exit 1
 fi
 
-IMAGE=$(docker compose config --images "$SERVICE")
+# 3. Recreate when something changed.
 PULLED_ID=$(docker image inspect --format '{{.Id}}' "$IMAGE")
 CONTAINER=$(docker compose ps --quiet "$SERVICE")
 RUNNING_ID=""
 if [ -n "$CONTAINER" ]; then
     RUNNING_ID=$(docker inspect --format '{{.Image}}' "$CONTAINER")
 fi
-
-if [ "$PULLED_ID" = "$RUNNING_ID" ]; then
-    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) image unchanged, skipping restart"
+if [ "$PULLED_ID" = "$RUNNING_ID" ] && [ "$CHECKOUT_MOVED" -eq 0 ]; then
+    echo "$(now) image unchanged, skipping restart"
     exit 0
 fi
-
-# `docker compose up -d` recreates the container outright, which kills
-# whatever engine.run() was doing mid-flight -- and since a scrape has no
-# per-board checkpoint, the next start re-fetches every board from #1, not
-# just the ones it hadn't reached yet. Repeatedly interrupting a scrape this
-# way is exactly the repeated-request pattern that gets a client
-# rate-limited by the sites it scrapes.
-# engine.py's own run-lock (jobfinder.db.run-lock, next to the db inside the
-# container -- not on the shared volume, hence checking via `exec` rather
-# than a host-side file test) already exists to stop concurrent runs; reused
-# here as "is a scrape actually in flight right now." `find -mmin -30`
-# matches engine.py's own RUN_LOCK_MAX_AGE_SECONDS (30 minutes -- the lock's
-# mtime is touched on every board completion now, so this measures "no
-# activity recently," not "running longer than X"; a real run can legitimately
-# take many hours). A container that isn't running at all (first-ever
-# deploy) fails this check too, which correctly falls through to recreating
-# since there's nothing to interrupt.
-LIVE_LOCK=$(docker compose exec -T "$SERVICE" find jobfinder.db.run-lock -mmin -30 2>/dev/null || true)
-if [ -n "$LIVE_LOCK" ]; then
-    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) new image pulled but a scrape is in progress, deferring restart"
+if scrape_running; then
+    echo "$(now) new image pulled but a scrape is in progress, deferring restart"
     exit 0
 fi
-
-echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) new image ($RUNNING_ID -> $PULLED_ID), restarting"
-docker compose up -d "$SERVICE"
-
-# Each pull of a new `prod` leaves the previous image untagged. Drop those,
-# scoped to this repo's images by the source label image.yml sets.
+echo "$(now) restarting (image ${RUNNING_ID:-none} -> $PULLED_ID)"
+docker compose up -d --pull never "$SERVICE"
 docker image prune --force \
     --filter "label=org.opencontainers.image.source=https://github.com/seanfinchg/jobs.seanfinch.com" \
     > /dev/null || true

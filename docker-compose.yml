@@ -1,8 +1,9 @@
 # Runs the image GitHub Actions publishes on every push to prod
 # (.github/workflows/image.yml) -- the deploy host only pulls, never builds.
-# On the host, keep this file and a .env (NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID)
-# in one directory, log docker in to ghcr.io with a read:packages token, and
-# run `docker compose up -d`. redeploy-watch.sh, run by cron, keeps it current.
+# On the host, keep a checkout of prod and a .env (NETLIFY_AUTH_TOKEN,
+# NETLIFY_SITE_ID) in one directory. redeploy-watch.sh, run by cron, pulls the
+# image (through TrueNAS's saved ghcr.io login, or a `docker login` elsewhere)
+# and keeps the container and the checkout current.
 # To build from source locally instead, add docker-compose.build.yml.
 # One service; the only inbound port is the status dashboard below
 # (jobfinder/status_server.py). Everything else the container does is

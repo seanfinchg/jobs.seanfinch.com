@@ -1,0 +1,11 @@
+# Local-build override: builds the image from this checkout instead of pulling
+# the published one. Not used on the server.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up --build
+#
+# The local tag keeps a hand-built image from ever being mistaken for the
+# published ghcr.io `prod` image.
+services:
+  jobfinder:
+    build: .
+    image: jobfinder:local

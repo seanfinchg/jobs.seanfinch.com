@@ -32,10 +32,11 @@ RUN pip install --no-cache-dir --no-deps -e backend/
 RUN npm --prefix frontend ci
 RUN npm install -g netlify-cli
 
-# Release and commit baked in by image.yml; the dashboard build reads them (no .git in here).
+# Release, commit and branch baked in by image.yml; the dashboard build reads them (no .git in here).
 ARG BUILD_VERSION=""
 ARG BUILD_COMMIT=""
-ENV BUILD_VERSION=$BUILD_VERSION BUILD_COMMIT=$BUILD_COMMIT BUILD_CONTEXT=production
+ARG BUILD_BRANCH=""
+ENV BUILD_VERSION=$BUILD_VERSION BUILD_COMMIT=$BUILD_COMMIT BUILD_BRANCH=$BUILD_BRANCH BUILD_CONTEXT=production
 
 COPY docker-entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

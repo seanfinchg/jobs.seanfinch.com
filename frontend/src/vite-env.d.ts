@@ -6,5 +6,6 @@ declare const __BUILD_INFO__: {
   commit: string | null;
   context: string;
   branch: string | null;
+  label: string;
   builtAt: string;
 };

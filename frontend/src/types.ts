@@ -77,3 +77,12 @@ export const FieldMetaSchema = z.object({
 });
 export type FieldMeta = z.infer<typeof FieldMetaSchema>;
 export const FieldsSchema = z.array(FieldMetaSchema);
+
+// field-counts.json: open jobs grouped by their exact set of matched fields
+// (jobfinder.dashboard.field_counts()). Lets the first screen show how many
+// distinct jobs each discipline has without downloading data.json.
+export const FieldCountsSchema = z.object({
+  total: z.number(),
+  combos: z.array(z.object({ fields: z.array(z.string()), count: z.number() })),
+});
+export type FieldCounts = z.infer<typeof FieldCountsSchema>;

@@ -8,5 +8,9 @@
   Cache-Control: public, max-age=300, stale-while-revalidate=3600
 /fields.json
   Cache-Control: public, max-age=300, stale-while-revalidate=3600
+/field-counts.json
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
+/jobs/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
 /meta.json
   Cache-Control: public, max-age=60, stale-while-revalidate=600

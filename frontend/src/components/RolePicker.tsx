@@ -1,3 +1,5 @@
+import SiteFooter from "@/components/SiteFooter";
+
 export interface RoleOption {
   value: string;
   label: string;
@@ -23,8 +25,8 @@ export default function RolePicker({
   onSelectAll,
 }: RolePickerProps): React.JSX.Element {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ultra-dark-mode px-6 font-raleway text-ultra-light-mode">
-      <div className="w-full max-w-2xl animate-fade-up text-center">
+    <div className="flex min-h-screen flex-col bg-ultra-dark-mode px-6 font-raleway text-ultra-light-mode">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 animate-fade-up flex-col justify-center py-10 text-center">
         <h1 className="font-jost text-3xl font-semibold text-light-mode">
           Which role in {disciplineLabel}?
         </h1>
@@ -55,7 +57,8 @@ export default function RolePicker({
         >
           See every {disciplineLabel} role
         </button>
-      </div>
+      </main>
+      <SiteFooter className="mx-auto mb-6 w-full max-w-2xl text-center" />
     </div>
   );
 }

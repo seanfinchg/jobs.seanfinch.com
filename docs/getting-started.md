@@ -4,7 +4,7 @@ From a fresh clone to an open pull request. Every command here was run on a clea
 
 ## Prerequisites
 
-- Python 3.11 or newer (CI uses 3.12)
+- Python 3.12 or newer (CI and the container image use 3.12)
 - Node 22 or newer (the frontend declares `engines.node >= 22`)
 - Git and a GitHub account
 

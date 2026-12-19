@@ -74,5 +74,6 @@ jobs:
           build-args: |
             BUILD_VERSION=${{ steps.version.outputs.version }}
             BUILD_COMMIT=${{ github.sha }}
+            BUILD_BRANCH=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

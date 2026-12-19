@@ -5,6 +5,8 @@
 //            tag (it runs on the same prod push); otherwise null.
 //   commit   BUILD_COMMIT (Docker build arg), COMMIT_REF (Netlify) or git rev-parse HEAD.
 //   context  BUILD_CONTEXT or Netlify's CONTEXT, mapped to production | preview | <branch> | local.
+//   branch   BUILD_BRANCH (Docker build arg), BRANCH (Netlify) or the checked-out branch.
+//   label    what the footer shows beside the commit: the branch on production (prod), else context.
 // The production dashboard is built inside the Docker image, which has no .git: there the
 // values come only from the build args baked into the image.
 import { spawnSync } from "node:child_process";
@@ -14,6 +16,7 @@ export interface BuildInfo {
   commit: string | null;
   context: string;
   branch: string | null;
+  label: string;
   builtAt: string;
 }
 
@@ -81,12 +84,18 @@ export const resolveVersion = (input: {
   return null;
 };
 
+// The footer label: production names the branch it was built from, so a prod merge commit
+// (titled "Merge pull request #N from .../stage" on GitHub) still reads as prod.
+export const stampLabel = (context: string, branch: string | null): string =>
+  context === "production" ? branch || "production" : context;
+
 export const getBuildInfo = (
   options: { env?: NodeJS.ProcessEnv; git?: Git; now?: Date } = {},
 ): BuildInfo => {
   const { env = process.env, git = runGit, now = new Date() } = options;
   const commit = env["BUILD_COMMIT"] || env["COMMIT_REF"] || git(["rev-parse", "HEAD"]) || null;
-  const branch = env["BRANCH"] || git(["rev-parse", "--abbrev-ref", "HEAD"]) || null;
+  const branch =
+    env["BUILD_BRANCH"] || env["BRANCH"] || git(["rev-parse", "--abbrev-ref", "HEAD"]) || null;
   const context = contextLabel(env["BUILD_CONTEXT"] || env["CONTEXT"], branch);
   const pinned = env["BUILD_VERSION"];
   let version = pinned && RELEASE_TAG.test(pinned) ? pinned : null;
@@ -105,5 +114,6 @@ export const getBuildInfo = (
     const production = context === "production" && tags.length > 0;
     version = resolveVersion({ sha: commit, production, tags, now });
   }
-  return { version, commit, context, branch, builtAt: now.toISOString() };
+  const label = stampLabel(context, branch);
+  return { version, commit, context, branch, label, builtAt: now.toISOString() };
 };

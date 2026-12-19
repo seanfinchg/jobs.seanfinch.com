@@ -72,6 +72,28 @@ jobs:
       - working-directory: frontend
         run: npm run build
 
+  # The container is what actually runs in production, on its own Python. Build
+  # it and import the backend inside it, so a runtime mismatch fails here and
+  # not on the server (where it once shipped a deploy with no data.json).
+  image:
+    name: image (build, import smoke test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t jobfinder-ci .
+      - name: Import every entry point the entrypoint runs
+        run: |
+          docker run --rm --entrypoint sh jobfinder-ci -c '
+            set -e
+            python --version
+            python -c "import jobfinder.config, jobfinder.engine, jobfinder.dashboard, jobfinder.status_server"
+            python -m jobfinder --help > /dev/null
+            node --version && npm --version && npx --no-install netlify --version
+          '
+
   branch-flow:
     name: branch-flow (dev -> stage -> prod)
     if: github.event_name == 'pull_request'
@@ -127,3 +149,30 @@ jobs:
               --config osv-scanner.toml
       - if: steps.osv.outcome == 'failure'
         run: echo "::warning title=OSV-Scanner::Findings above. Warning only on dev; this blocks stage and prod."
+
+  # AI credit and personal data in new commits (scripts/check-content.py, vendored from the
+  # harness baseline). Rulesets require this job name; keep it exact.
+  content:
+    name: content
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            range="origin/$BASE_REF..HEAD"
+          elif [ -z "$BEFORE" ] || echo "$BEFORE" | grep -qE '^0+$'; then
+            range="$AFTER^!"
+          else
+            range="$BEFORE..$AFTER"
+          fi
+          python3 scripts/check-content.py range "$range"

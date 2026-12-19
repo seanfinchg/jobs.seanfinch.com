@@ -6,6 +6,7 @@ import {
   nextVersion,
   parseRemoteTags,
   resolveVersion,
+  stampLabel,
 } from "./build-info.ts";
 
 const NOW = new Date("2026-12-17T18:00:00Z");
@@ -43,13 +44,27 @@ test("resolveVersion prefers the exact tag, predicts on production, else null", 
 
 test("Docker build uses the baked-in args and never guesses without git", () => {
   const docker = getBuildInfo({
-    env: { BUILD_VERSION: "2026.12.4", BUILD_COMMIT: SHA, BUILD_CONTEXT: "production" },
-    git: () => null,
+    env: {
+      BUILD_VERSION: "2026.12.4",
+      BUILD_COMMIT: SHA,
+      BUILD_CONTEXT: "production",
+      BUILD_BRANCH: "prod",
+    },
+    git: () => "master",
     now: NOW,
   });
+  assert.equal(docker.branch, "prod");
+  assert.equal(docker.label, "prod");
   assert.equal(docker.version, "2026.12.4");
   assert.equal(docker.commit, SHA);
   const bare = getBuildInfo({ env: { BUILD_CONTEXT: "production" }, git: () => null, now: NOW });
   assert.equal(bare.version, null);
   assert.equal(bare.commit, null);
+});
+
+test("stampLabel names the branch on production, else the context", () => {
+  assert.equal(stampLabel("production", "prod"), "prod");
+  assert.equal(stampLabel("production", null), "production");
+  assert.equal(stampLabel("preview", "feat/x"), "preview");
+  assert.equal(stampLabel("dev", "dev"), "dev");
 });

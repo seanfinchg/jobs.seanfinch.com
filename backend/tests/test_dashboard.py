@@ -2,6 +2,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+import pytest
 import yaml
 
 from jobfinder import dashboard, db
@@ -98,9 +99,68 @@ def test_frontend_types_only_declare_the_public_allowlist() -> None:
         assert banned not in types_src.lower()
 
 
-def test_app_fetches_data_json() -> None:
+def test_app_fetches_data_json_and_the_field_split() -> None:
     app_src = (DASHBOARD_SRC / "App.tsx").read_text()
-    assert 'fetch("data.json")' in app_src
+    assert '"data.json"' in app_src
+    assert '"field-counts.json"' in app_src
+    assert "`jobs/${" in app_src
+
+
+def test_field_counts_group_jobs_by_their_set_of_fields() -> None:
+    data: list[dict[str, object]] = [
+        {"matched_fields": ["security", "software-engineering"]},
+        {"matched_fields": ["software-engineering", "security"]},
+        {"matched_fields": ["finance"]},
+        {"matched_fields": []},
+    ]
+    assert dashboard.field_counts(data) == {
+        "total": 4,
+        "combos": [
+            {"fields": [], "count": 1},
+            {"fields": ["finance"], "count": 1},
+            {"fields": ["security", "software-engineering"], "count": 2},
+        ],
+    }
+
+
+def test_export_writes_per_field_files_and_counts(tmp_path: Path) -> None:
+    conn = _seeded_conn()
+    db.upsert_job(
+        conn,
+        _job(external_id="2", title="Financial Analyst", url="https://example.com/2"),
+        profile="new-grad-cs",
+        is_native=True,
+        matched_fields=["finance", "data-ml"],
+        now="t1",
+    )
+    db.upsert_job(
+        conn,
+        _job(external_id="3", title="Data Scientist", url="https://example.com/3"),
+        profile="new-grad-cs",
+        is_native=True,
+        matched_fields=["data-ml"],
+        now="t1",
+    )
+    out = dashboard.export_data(conn, docs_dir=tmp_path)
+    data = json.loads(out.read_text())
+    stale = tmp_path / "jobs" / "removed-field.json"
+    stale.write_text("[]")
+    dashboard.export_data(conn, docs_dir=tmp_path)
+
+    assert not stale.exists()
+    counts = json.loads((tmp_path / "field-counts.json").read_text())
+    assert counts["total"] == len(data)
+    slugs = {f for row in data for f in row["matched_fields"]}
+    assert slugs == {"finance", "data-ml"}
+    for slug in slugs:
+        rows = json.loads((tmp_path / "jobs" / f"{slug}.json").read_text())
+        assert rows == [row for row in data if slug in row["matched_fields"]]
+
+
+def test_field_split_rejects_a_slug_that_is_not_url_safe(tmp_path: Path) -> None:
+    data: list[dict[str, object]] = [{"matched_fields": ["Data ML"]}]
+    with pytest.raises(ValueError, match="URL-safe"):
+        dashboard._write_field_split(data, tmp_path)
 
 
 def test_export_writes_a_generated_at_timestamp_to_meta_json(tmp_path: Path) -> None:

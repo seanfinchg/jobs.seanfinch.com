@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import re
+import shutil
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from jobfinder import classify, db, defense, featured
 from jobfinder.config import read_config_file, required_str
@@ -34,6 +36,11 @@ PUBLIC_FIELDS = [
     "matched_subfields",
     "grad_year",
 ]
+
+
+# Per-field job files are served as /jobs/<slug>.json, so a slug must be safe in a
+# URL path and a file name on every OS. Field file names are already like this.
+SAFE_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 class SubfieldMetadata(TypedDict):
@@ -101,6 +108,7 @@ def export_data(
     # parses every byte. Same JSON, same shape, ~16% smaller uncompressed (about 2.5%
     # smaller on the wire, since compression already removes most of the whitespace).
     out_path.write_text(json.dumps(data, separators=(",", ":")))
+    _write_field_split(data, docs_dir)
 
     # Separate from data.json on purpose -- data.json's shape is a bare
     # array (the frontend fetches it straight into Job[]), so run metadata
@@ -127,3 +135,42 @@ def export_data(
     fields_path.write_text(json.dumps(_load_fields_metadata(), indent=2))
 
     return out_path
+
+
+def _fields_of(entry: dict[str, object]) -> list[str]:
+    return cast(list[str], entry["matched_fields"])
+
+
+def field_counts(data: list[dict[str, object]]) -> dict[str, object]:
+    """Job counts per distinct set of matched fields. The picker needs how many
+    distinct jobs match any of several fields (a job can match more than one), and
+    summing per-field counts would double-count; the combinations are few (tens), so
+    the frontend can sum the ones that intersect its slug set exactly."""
+    combos: dict[tuple[str, ...], int] = {}
+    for entry in data:
+        key = tuple(sorted(_fields_of(entry)))
+        combos[key] = combos.get(key, 0) + 1
+    return {
+        "total": len(data),
+        "combos": [{"fields": list(k), "count": n} for k, n in sorted(combos.items())],
+    }
+
+
+def _write_field_split(data: list[dict[str, object]], docs_dir: Path) -> None:
+    """field-counts.json plus jobs/<slug>.json (the data.json rows matching one
+    field), so the first screen loads a few KB instead of the whole data.json and a
+    single-field pick loads only its own rows. data.json itself stays as it is: it is
+    the public contract and the multi-field views still use it."""
+    (docs_dir / "field-counts.json").write_text(
+        json.dumps(field_counts(data), separators=(",", ":"))
+    )
+    jobs_dir = docs_dir / "jobs"
+    # Start clean so a removed or renamed field never leaves a stale file deployed.
+    shutil.rmtree(jobs_dir, ignore_errors=True)
+    jobs_dir.mkdir()
+    slugs = sorted({f for entry in data for f in _fields_of(entry)})
+    for slug in slugs:
+        if not SAFE_SLUG.match(slug):
+            raise ValueError(f"field slug {slug!r} is not URL-safe; rename its YAML file")
+        rows = [e for e in data if slug in _fields_of(e)]
+        (jobs_dir / f"{slug}.json").write_text(json.dumps(rows, separators=(",", ":")))

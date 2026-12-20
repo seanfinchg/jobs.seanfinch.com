@@ -90,61 +90,56 @@ export default function MultiSelectDropdown({
 
   return (
     <div className={`relative ${fullWidth ? "w-full" : ""}`} ref={ref}>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          if (open) setQuery("");
-          setOpen(!open);
-        }}
-        className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
-          fullWidth ? "w-full justify-between" : ""
-        } ${
-          disabled
-            ? "cursor-not-allowed border-white/5 bg-dark-mode/50 text-ultra-light-mode/30"
-            : selected.length > 0
-              ? "border-accent/40 bg-accent/10 text-light-mode"
-              : "border-white/10 bg-dark-mode text-ultra-light-mode/70 hover:text-light-mode"
-        }`}
-      >
-        <span className="flex items-center gap-2">
-          {label}
-          {/* Always mounted (opacity/visibility toggled, not conditionally
+      <div className="relative">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            if (open) setQuery("");
+            setOpen(!open);
+          }}
+          className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
+            fullWidth ? "w-full justify-between" : ""
+          } ${
+            disabled
+              ? "cursor-not-allowed border-white/5 bg-dark-mode/50 text-ultra-light-mode/30"
+              : selected.length > 0
+                ? "border-accent/40 bg-accent/10 text-light-mode"
+                : "border-white/10 bg-dark-mode text-ultra-light-mode/70 hover:text-light-mode"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {label}
+            {/* Always mounted (opacity/visibility toggled, not conditionally
               rendered) so selecting/clearing this filter never changes the
               button's width -- that would shift every dropdown after it in
               the flex-wrap row. */}
-          <span
-            aria-hidden={selected.length === 0}
-            className={`rounded-full bg-accent/20 px-1.5 py-0.5 text-xs text-accent transition-opacity ${
-              selected.length > 0 ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            {selected.length}
+            <span
+              aria-hidden={selected.length === 0}
+              className={`rounded-full bg-accent/20 px-1.5 py-0.5 text-xs text-accent transition-opacity ${
+                selected.length > 0 ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              {selected.length}
+            </span>
           </span>
-          <span
-            role="button"
-            tabIndex={selected.length > 0 ? 0 : -1}
-            aria-hidden={selected.length === 0}
+          <span className="text-ultra-light-mode/70">{open ? "▲" : "▼"}</span>
+        </button>
+        {/* A sibling, not a child, of the trigger: a control nested inside
+            another button is unreachable for screen readers (axe
+            nested-interactive). Positioned over the trigger, left of the
+            arrow, so it sits where it always has. */}
+        {selected.length > 0 && (
+          <button
+            type="button"
             aria-label={`Clear ${label} filter`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (selected.length > 0) onChange([]);
-            }}
-            onKeyDown={(e) => {
-              if (selected.length > 0 && (e.key === "Enter" || e.key === " ")) {
-                e.stopPropagation();
-                onChange([]);
-              }
-            }}
-            className={`text-ultra-light-mode/40 transition-opacity hover:text-light-mode ${
-              selected.length > 0 ? "opacity-100" : "pointer-events-none opacity-0"
-            }`}
+            onClick={() => onChange([])}
+            className="absolute inset-y-0 right-8 px-1 text-ultra-light-mode/70 hover:text-light-mode"
           >
             ×
-          </span>
-        </span>
-        <span className="text-ultra-light-mode/40">{open ? "▲" : "▼"}</span>
-      </button>
+          </button>
+        )}
+      </div>
       {open && (
         // A floating popover anchored to the trigger works at desktop
         // widths where there's room around it, but on a phone it can open
@@ -172,13 +167,13 @@ export default function MultiSelectDropdown({
             <button
               type="button"
               onClick={() => onChange([])}
-              className="mb-1 w-full rounded px-2 py-1 text-left text-xs text-ultra-light-mode/50 hover:bg-white/5 hover:text-light-mode"
+              className="mb-1 w-full rounded px-2 py-1 text-left text-xs text-ultra-light-mode/70 hover:bg-white/5 hover:text-light-mode"
             >
               clear all
             </button>
           )}
           {visibleOptions.length === 0 && (
-            <p className="px-2 py-3 text-center text-xs text-ultra-light-mode/40">no matches</p>
+            <p className="px-2 py-3 text-center text-xs text-ultra-light-mode/70">no matches</p>
           )}
           {[...groups.entries()].map(([group, opts]) => {
             const groupValue = group ? groupValues[group] : undefined;
@@ -196,7 +191,7 @@ export default function MultiSelectDropdown({
                       {group}
                     </span>
                     {counts && (
-                      <span className="font-mono font-normal normal-case text-ultra-light-mode/40">
+                      <span className="font-mono font-normal normal-case text-ultra-light-mode/70">
                         {counts[groupValue] ?? 0}
                       </span>
                     )}
@@ -218,7 +213,7 @@ export default function MultiSelectDropdown({
                       <label
                         key={opt.value}
                         className={`flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-white/5 ${
-                          isZero ? "text-ultra-light-mode/40" : "text-ultra-light-mode/80"
+                          isZero ? "text-ultra-light-mode/70" : "text-ultra-light-mode/80"
                         }`}
                       >
                         <span className="flex items-center gap-2">
@@ -231,7 +226,7 @@ export default function MultiSelectDropdown({
                           {opt.label}
                         </span>
                         {counts && (
-                          <span className="font-mono text-xs text-ultra-light-mode/40">
+                          <span className="font-mono text-xs text-ultra-light-mode/70">
                             {count}
                           </span>
                         )}

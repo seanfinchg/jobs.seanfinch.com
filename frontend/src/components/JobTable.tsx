@@ -113,7 +113,7 @@ function ApplyCell({ job, expanded, onToggleExpanded }: ApplyCellProps): React.J
           <button
             type="button"
             onClick={onToggleExpanded}
-            className="ml-2 inline-block px-1 py-1.5 text-ultra-light-mode/50 hover:text-light-mode sm:py-0"
+            className="ml-2 inline-block px-1 py-1.5 text-ultra-light-mode/70 hover:text-light-mode sm:py-0"
           >
             +{otherUrls.length} more
           </button>
@@ -127,7 +127,7 @@ function ApplyCell({ job, expanded, onToggleExpanded }: ApplyCellProps): React.J
             // already resolves to the nearest positioned ancestor, which is
             // the wrapper right above, so it stays anchored to the button.
             <div className="absolute bottom-full left-1/2 z-10 mb-1 w-64 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md border border-white/10 bg-dark-mode p-2 shadow-lg sm:top-full sm:right-0 sm:left-auto sm:bottom-auto sm:mt-1 sm:mb-0 sm:translate-x-0">
-              <p className="mb-1 text-xs text-ultra-light-mode/50">also posted via:</p>
+              <p className="mb-1 text-xs text-ultra-light-mode/70">also posted via:</p>
               {otherUrls.map((url) => (
                 <a
                   key={url}
@@ -211,7 +211,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
       <div className="hidden overflow-x-auto rounded-lg border border-white/10 md:block">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-white/10 text-ultra-light-mode/60">
+            <tr className="border-b border-white/10 text-ultra-light-mode/70">
               {COLUMNS.map((col) => (
                 <th
                   key={col.key}
@@ -250,7 +250,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
                     {(roleLabel(job, fieldLabels, subfieldLabels) !== "—" ||
                       job.salary_min != null ||
                       job.salary_max != null) && (
-                      <p className="mt-0.5 text-xs text-ultra-light-mode/50">
+                      <p className="mt-0.5 text-xs text-ultra-light-mode/70">
                         {roleLabel(job, fieldLabels, subfieldLabels)}
                         {(job.salary_min != null || job.salary_max != null) && (
                           <span className="tabular-nums">
@@ -267,7 +267,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
                   <td className="hidden px-4 py-3 text-ultra-light-mode/80 md:table-cell">
                     {job.level ? (LEVEL_LABELS[job.level] ?? job.level) : "—"}
                   </td>
-                  <td className="px-4 py-3 text-ultra-light-mode/60" title={posted.title}>
+                  <td className="px-4 py-3 text-ultra-light-mode/70" title={posted.title}>
                     {posted.label}
                   </td>
                   <td className="px-4 py-3">
@@ -303,7 +303,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
                   </p>
                   <p className="mt-0.5 truncate text-sm text-ultra-light-mode/80">{job.title}</p>
                 </div>
-                <span className="shrink-0 text-xs text-ultra-light-mode/50" title={posted.title}>
+                <span className="shrink-0 text-xs text-ultra-light-mode/70" title={posted.title}>
                   {posted.label}
                 </span>
               </div>
@@ -312,7 +312,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
                   salary/role reads as clutter here rather than structure,
                   so those chips just don't render at all when there's
                   nothing to say. */}
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ultra-light-mode/60">
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ultra-light-mode/70">
                 <span title={job.location}>{displayLocation(job)}</span>
                 {job.level && <span>{LEVEL_LABELS[job.level] ?? job.level}</span>}
                 {(job.salary_min != null || job.salary_max != null) && (
@@ -322,7 +322,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
                 )}
               </div>
               {(job.matched_fields.length > 0 || job.matched_subfields.length > 0) && (
-                <p className="mt-1 truncate text-xs text-ultra-light-mode/50">
+                <p className="mt-1 truncate text-xs text-ultra-light-mode/70">
                   {roleLabel(job, fieldLabels, subfieldLabels)}
                 </p>
               )}
@@ -339,7 +339,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
       </div>
 
       {sorted.length === 0 && (
-        <p className="px-4 py-6 text-center text-ultra-light-mode/50">no roles match that filter</p>
+        <p className="px-4 py-6 text-center text-ultra-light-mode/70">no roles match that filter</p>
       )}
       {sorted.length > 0 && (
         <div className="mt-3 flex items-center justify-center gap-3 border-t border-white/10 pt-3 text-sm">
@@ -351,7 +351,7 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
           >
             ← Prev
           </button>
-          <span className="text-ultra-light-mode/50">
+          <span className="text-ultra-light-mode/70">
             Page {clampedPage + 1} of {pageCount}
           </span>
           <button

@@ -70,7 +70,7 @@ curl -fO https://jobs.seanfinch.com/meta.json
 curl -fO https://jobs.seanfinch.com/fields.json
 ```
 
-Then `npm run dev` shows real data. Their shape is documented in [data-contract.md](data-contract.md).
+Then `npm run dev` shows real data. `jobfinder dashboard` also writes `field-counts.json` and `jobs/<slug>.json`; without them the dashboard simply loads `data.json` for every view. Their shape is documented in [data-contract.md](data-contract.md).
 
 ## 4. A safe first scrape (one board)
 

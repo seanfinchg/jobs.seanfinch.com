@@ -1,6 +1,6 @@
 # Data contract
 
-`jobfinder dashboard` writes three JSON files. The dashboard reads them, and other people may too (the live site serves them at `https://jobs.seanfinch.com/data.json`, `meta.json`, and `fields.json`). Treat their shape as a public contract.
+`jobfinder dashboard` writes three JSON files, plus the derived `field-counts.json` and `jobs/<slug>.json` described at the end. The dashboard reads them, and other people may too (the live site serves them at `https://jobs.seanfinch.com/data.json`, `meta.json`, and `fields.json`). Treat their shape as a public contract.
 
 ## The promise
 
@@ -56,6 +56,23 @@ An array, one entry per `backend/profiles/fields/*.yaml` that declares a `label`
 | `slug` | string | The field file name without extension; matches values in `matched_fields`. |
 | `label` | string | Display name, for example `Data / ML`. |
 | `subfields` | object[] | Each `{ "tag": string, "label": string }`; `tag` matches values in `matched_subfields`. Empty when the field has none. |
+
+## `field-counts.json` and `jobs/<slug>.json`
+
+Derived from `data.json` so the dashboard's first screen does not download every row. Same promise as above.
+
+`field-counts.json` groups the rows of `data.json` by their exact set of `matched_fields`. Each row is in exactly one group, so the number of distinct jobs matching any of several fields is the sum of the groups that contain at least one of them.
+
+```json
+{ "total": 8604, "combos": [{ "fields": ["data-ml", "software-engineering"], "count": 412 }] }
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `total` | number | Rows in `data.json`. |
+| `combos` | object[] | Each `{ "fields": string[], "count": number }`; `fields` is sorted and may be empty. |
+
+`jobs/<slug>.json` holds the rows of `data.json` whose `matched_fields` contains `<slug>`, in the same order and shape. There is one file per slug that has at least one job. Slugs are lowercase letters, digits and hyphens.
 
 ## Trying it locally
 

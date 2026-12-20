@@ -1,0 +1,5 @@
+# The dashboard is a personal tool, kept out of search results by the
+# <meta name="robots" content="noindex"> in index.html. Crawling stays
+# allowed on purpose: a crawler blocked here never sees that noindex.
+User-agent: *
+Allow: /

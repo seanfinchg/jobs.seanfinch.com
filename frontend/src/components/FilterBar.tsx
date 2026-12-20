@@ -76,7 +76,7 @@ function FilterSection({
 }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-semibold tracking-wide text-ultra-light-mode/50 uppercase">
+      <h3 className="text-xs font-semibold tracking-wide text-ultra-light-mode/70 uppercase">
         {title}
       </h3>
       {children}
@@ -141,7 +141,7 @@ export default function FilterBar({
               }`}
             >
               {option.label}{" "}
-              <span className="text-ultra-light-mode/40">
+              <span className="text-ultra-light-mode/70">
                 ({disciplineCounts[option.key] ?? 0})
               </span>
             </button>
@@ -197,6 +197,7 @@ export default function FilterBar({
         <div className="relative w-full">
           <input
             type="number"
+            aria-label="Minimum salary in thousands of dollars"
             min={0}
             step={5}
             value={salaryMin != null ? salaryMin / 1000 : ""}
@@ -215,7 +216,7 @@ export default function FilterBar({
             onClick={() => onSalaryMinChange(null)}
             aria-label="Clear salary filter"
             tabIndex={salaryMin != null ? 0 : -1}
-            className={`absolute inset-y-0 right-2 text-ultra-light-mode/40 transition-opacity hover:text-light-mode ${
+            className={`absolute inset-y-0 right-2 text-ultra-light-mode/70 transition-opacity hover:text-light-mode ${
               salaryMin != null ? "opacity-100" : "pointer-events-none opacity-0"
             }`}
           >

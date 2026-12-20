@@ -520,7 +520,7 @@ export default function App(): React.JSX.Element {
           <h1 className="font-jost text-2xl font-semibold text-light-mode sm:text-3xl">
             Job Search
           </h1>
-          <p className="mt-1 text-sm text-ultra-light-mode/50">
+          <p className="mt-1 text-sm text-ultra-light-mode/70">
             Open roles, updated daily.
             {generatedAt && (
               <span title={relativeDate(generatedAt).title}>
@@ -540,180 +540,192 @@ export default function App(): React.JSX.Element {
           </p>
         </header>
 
-        {error && (
-          <p className="mb-6 rounded-md border border-status-critical/40 bg-status-critical/10 px-4 py-3 text-status-critical">
-            couldn't load the job data: {error}
-          </p>
-        )}
+        <main>
+          {error && (
+            <p className="mb-6 rounded-md border border-status-critical/40 bg-status-critical/10 px-4 py-3 text-status-critical">
+              couldn't load the job data: {error}
+            </p>
+          )}
 
-        <div className="relative mb-4 w-full max-w-md sm:mb-6">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by company, title, or location"
-            className="w-full rounded-md border border-white/10 bg-dark-mode px-3 py-2.5 pr-8 text-base
+          <div className="relative mb-4 w-full max-w-md sm:mb-6">
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by company, title, or location"
+              className="w-full rounded-md border border-white/10 bg-dark-mode px-3 py-2.5 pr-8 text-base
                        text-ultra-light-mode placeholder:text-ultra-light-mode/40
                        focus:border-accent/50 focus:outline-none sm:py-2 sm:text-sm"
-          />
-          <button
-            type="button"
-            onClick={() => setSearch("")}
-            aria-label="Clear search"
-            tabIndex={search ? 0 : -1}
-            className={`absolute inset-y-0 right-2 text-ultra-light-mode/40 transition-opacity hover:text-light-mode ${
-              search ? "opacity-100" : "pointer-events-none opacity-0"
-            }`}
-          >
-            ×
-          </button>
-        </div>
+            />
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              tabIndex={search ? 0 : -1}
+              className={`absolute inset-y-0 right-2 text-ultra-light-mode/70 transition-opacity hover:text-light-mode ${
+                search ? "opacity-100" : "pointer-events-none opacity-0"
+              }`}
+            >
+              ×
+            </button>
+          </div>
 
-        <div className="mb-4 sm:mb-6">
-          <StatsBar jobs={filtered} />
-        </div>
+          <div className="mb-4 sm:mb-6">
+            <StatsBar jobs={filtered} />
+          </div>
 
-        <FeaturedToday jobs={filtered} />
+          <FeaturedToday jobs={filtered} />
 
-        {/* The Filters button + sheet only exist below lg -- see
+          {/* The Filters button + sheet only exist below lg -- see
             mobileFiltersOpen above. Putting the results first and gating
             filters behind one tap is the actual mobile-first fix: at lg+
             nothing here renders (the permanent sidebar below takes over)
             so desktop is untouched. */}
-        <div className="mb-4 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileFiltersOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-md border border-white/10 bg-dark-mode px-4 py-3 text-sm font-medium text-ultra-light-mode/80 hover:text-light-mode"
-          >
-            <span aria-hidden>☰</span>
-            Filters
-            {activeFilterCount > 0 && (
-              <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-semibold text-accent">
-                {activeFilterCount}
-              </span>
+          <div className="mb-4 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-md border border-white/10 bg-dark-mode px-4 py-3 text-sm font-medium text-ultra-light-mode/80 hover:text-light-mode"
+            >
+              <span aria-hidden>☰</span>
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-semibold text-accent">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {mobileFiltersOpen &&
+            createPortal(
+              // Rendered via a portal straight into document.body -- the page
+              // root has its own permanent transform (see index.css's fade-up
+              // animation, `animation: ... both` keeps `transform: translateY(0)`
+              // applied forever after it finishes), and any non-`none` transform
+              // on an ancestor hijacks the containing block for `position:
+              // fixed` descendants. Nested inside that root, `fixed inset-0`
+              // here would resolve against the root's own (shorter, non-viewport)
+              // box instead of the real viewport -- which is exactly what broke
+              // scrolling inside this sheet. A portal escapes that ancestor
+              // chain entirely, the same fix already applied to the apply-links
+              // popover for the same underlying reason.
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mobile-filters-title"
+                className="fixed inset-0 z-30 flex flex-col bg-ultra-dark-mode lg:hidden"
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
+                  <h2
+                    id="mobile-filters-title"
+                    className="font-jost text-base font-semibold text-light-mode"
+                  >
+                    Filters
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setMobileFiltersOpen(false)}
+                    className="rounded-md px-3 py-2 text-sm text-ultra-light-mode/70 hover:text-light-mode"
+                  >
+                    Done
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+                  <FilterBar
+                    showHeading={false}
+                    fields={scopedFields}
+                    discipline={discipline}
+                    disciplineOptions={DISCIPLINE_FILTER_OPTIONS}
+                    disciplineCounts={disciplineCounts}
+                    onDisciplineChange={setDisciplineFilter}
+                    roleFilterDisabled={roleFilterDisabled}
+                    locationTags={locationTags}
+                    onLocationTagsChange={setLocationTags}
+                    locationTree={locationTree}
+                    locationTagCounts={locationTagCounts}
+                    roles={roles}
+                    onRolesChange={setRoles}
+                    roleCounts={roleCounts}
+                    levels={levels}
+                    onLevelsChange={setLevels}
+                    levelCounts={levelCounts}
+                    gradYearOptions={gradYearOptions}
+                    gradYears={gradYears}
+                    onGradYearsChange={setGradYears}
+                    gradYearCounts={gradYearCounts}
+                    topOnly={topOnly}
+                    onTopOnlyChange={setTopOnly}
+                    salaryMin={salaryMin}
+                    onSalaryMinChange={setSalaryMin}
+                    hideDefense={hideDefense}
+                    onHideDefenseChange={setHideDefense}
+                  />
+                </div>
+                <div className="shrink-0 border-t border-white/10 px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setMobileFiltersOpen(false)}
+                    className="w-full rounded-md bg-accent px-4 py-3 text-sm font-semibold text-ultra-dark-mode"
+                  >
+                    Show {filtered.length} result{filtered.length === 1 ? "" : "s"}
+                  </button>
+                </div>
+              </div>,
+              document.body,
             )}
-          </button>
-        </div>
 
-        {mobileFiltersOpen &&
-          createPortal(
-            // Rendered via a portal straight into document.body -- the page
-            // root has its own permanent transform (see index.css's fade-up
-            // animation, `animation: ... both` keeps `transform: translateY(0)`
-            // applied forever after it finishes), and any non-`none` transform
-            // on an ancestor hijacks the containing block for `position:
-            // fixed` descendants. Nested inside that root, `fixed inset-0`
-            // here would resolve against the root's own (shorter, non-viewport)
-            // box instead of the real viewport -- which is exactly what broke
-            // scrolling inside this sheet. A portal escapes that ancestor
-            // chain entirely, the same fix already applied to the apply-links
-            // popover for the same underlying reason.
-            <div className="fixed inset-0 z-30 flex flex-col bg-ultra-dark-mode lg:hidden">
-              <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
-                <h2 className="font-jost text-base font-semibold text-light-mode">Filters</h2>
-                <button
-                  type="button"
-                  onClick={() => setMobileFiltersOpen(false)}
-                  className="rounded-md px-3 py-2 text-sm text-ultra-light-mode/70 hover:text-light-mode"
-                >
-                  Done
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-                <FilterBar
-                  showHeading={false}
-                  fields={scopedFields}
-                  discipline={discipline}
-                  disciplineOptions={DISCIPLINE_FILTER_OPTIONS}
-                  disciplineCounts={disciplineCounts}
-                  onDisciplineChange={setDisciplineFilter}
-                  roleFilterDisabled={roleFilterDisabled}
-                  locationTags={locationTags}
-                  onLocationTagsChange={setLocationTags}
-                  locationTree={locationTree}
-                  locationTagCounts={locationTagCounts}
-                  roles={roles}
-                  onRolesChange={setRoles}
-                  roleCounts={roleCounts}
-                  levels={levels}
-                  onLevelsChange={setLevels}
-                  levelCounts={levelCounts}
-                  gradYearOptions={gradYearOptions}
-                  gradYears={gradYears}
-                  onGradYearsChange={setGradYears}
-                  gradYearCounts={gradYearCounts}
-                  topOnly={topOnly}
-                  onTopOnlyChange={setTopOnly}
-                  salaryMin={salaryMin}
-                  onSalaryMinChange={setSalaryMin}
-                  hideDefense={hideDefense}
-                  onHideDefenseChange={setHideDefense}
-                />
-              </div>
-              <div className="shrink-0 border-t border-white/10 px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => setMobileFiltersOpen(false)}
-                  className="w-full rounded-md bg-accent px-4 py-3 text-sm font-semibold text-ultra-dark-mode"
-                >
-                  Show {filtered.length} result{filtered.length === 1 ? "" : "s"}
-                </button>
-              </div>
-            </div>,
-            document.body,
-          )}
-
-        {/* Amazon-style refinement rail: filters live in their own column
+          {/* Amazon-style refinement rail: filters live in their own column
             on the left, results in the middle, the company tracker on the
             right -- lg+ only (see the mobile Filters button/sheet above
             for below-lg, where there's no room for three columns). */}
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-          <aside className="hidden shrink-0 lg:block lg:w-56">
-            <FilterBar
-              fields={scopedFields}
-              discipline={discipline}
-              disciplineOptions={DISCIPLINE_FILTER_OPTIONS}
-              disciplineCounts={disciplineCounts}
-              onDisciplineChange={setDisciplineFilter}
-              roleFilterDisabled={roleFilterDisabled}
-              locationTags={locationTags}
-              onLocationTagsChange={setLocationTags}
-              locationTree={locationTree}
-              locationTagCounts={locationTagCounts}
-              roles={roles}
-              onRolesChange={setRoles}
-              roleCounts={roleCounts}
-              levels={levels}
-              onLevelsChange={setLevels}
-              levelCounts={levelCounts}
-              gradYearOptions={gradYearOptions}
-              gradYears={gradYears}
-              onGradYearsChange={setGradYears}
-              gradYearCounts={gradYearCounts}
-              topOnly={topOnly}
-              onTopOnlyChange={setTopOnly}
-              salaryMin={salaryMin}
-              onSalaryMinChange={setSalaryMin}
-              hideDefense={hideDefense}
-              onHideDefenseChange={setHideDefense}
-            />
-          </aside>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <aside aria-label="Filters" className="hidden shrink-0 lg:block lg:w-56">
+              <FilterBar
+                fields={scopedFields}
+                discipline={discipline}
+                disciplineOptions={DISCIPLINE_FILTER_OPTIONS}
+                disciplineCounts={disciplineCounts}
+                onDisciplineChange={setDisciplineFilter}
+                roleFilterDisabled={roleFilterDisabled}
+                locationTags={locationTags}
+                onLocationTagsChange={setLocationTags}
+                locationTree={locationTree}
+                locationTagCounts={locationTagCounts}
+                roles={roles}
+                onRolesChange={setRoles}
+                roleCounts={roleCounts}
+                levels={levels}
+                onLevelsChange={setLevels}
+                levelCounts={levelCounts}
+                gradYearOptions={gradYearOptions}
+                gradYears={gradYears}
+                onGradYearsChange={setGradYears}
+                gradYearCounts={gradYearCounts}
+                topOnly={topOnly}
+                onTopOnlyChange={setTopOnly}
+                salaryMin={salaryMin}
+                onSalaryMinChange={setSalaryMin}
+                hideDefense={hideDefense}
+                onHideDefenseChange={setHideDefense}
+              />
+            </aside>
 
-          <div className="min-w-0 flex-1">
-            <JobTable jobs={filtered} fields={fields} />
+            <div className="min-w-0 flex-1">
+              <JobTable jobs={filtered} fields={fields} />
 
-            <div className="mt-6">
-              <ExternalSearchLinks roles={roles} levels={levels} />
+              <div className="mt-6">
+                <ExternalSearchLinks roles={roles} levels={levels} />
+              </div>
             </div>
-          </div>
 
-          <CompanyTracker
-            jobs={companyTrackerJobs}
-            selectedCompany={search}
-            onSelectCompany={(company) => setSearch((cur) => (cur === company ? "" : company))}
-          />
-        </div>
+            <CompanyTracker
+              jobs={companyTrackerJobs}
+              selectedCompany={search}
+              onSelectCompany={(company) => setSearch((cur) => (cur === company ? "" : company))}
+            />
+          </div>
+        </main>
 
         <SiteFooter className="mt-8" />
       </div>

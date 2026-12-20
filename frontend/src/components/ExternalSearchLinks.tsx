@@ -58,7 +58,7 @@ export default function ExternalSearchLinks({
 
   return (
     <div className="rounded-lg border border-white/10 p-4">
-      <p className="mb-3 text-sm text-ultra-light-mode/50">
+      <p className="mb-3 text-sm text-ultra-light-mode/70">
         LinkedIn and Indeed can't be ingested directly (no public API, ToS-restricted). These search
         links are built from your Role/Level filters above
         {roles.length === 0 && levels.length === 0 ? " (none set -- showing defaults)" : ""}:

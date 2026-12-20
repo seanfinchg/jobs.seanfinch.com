@@ -61,9 +61,12 @@ export default function CompanyTracker({
   if (stats.length === 0) return null;
 
   return (
-    <aside className="w-full shrink-0 rounded-lg border border-white/10 p-4 lg:w-64">
+    <aside
+      aria-label="Company tracker"
+      className="w-full shrink-0 rounded-lg border border-white/10 p-4 lg:w-64"
+    >
       <h2 className="mb-1 font-jost text-sm font-semibold text-light-mode">Top company tracker</h2>
-      <p className="mb-3 text-xs text-ultra-light-mode/40">Roles posted this year</p>
+      <p className="mb-3 text-xs text-ultra-light-mode/70">Roles posted this year</p>
       <ul className="flex flex-col gap-1">
         {stats.map((s) => {
           const active = selectedCompany === s.company;
@@ -87,7 +90,7 @@ export default function CompanyTracker({
                   <span className="mr-1 text-status-warning">★</span>
                   {s.company}
                 </span>
-                <span className="shrink-0 text-right text-xs text-ultra-light-mode/50">
+                <span className="shrink-0 text-right text-xs text-ultra-light-mode/70">
                   {s.count} · {relativeDay(s.lastDrop)}
                 </span>
               </button>

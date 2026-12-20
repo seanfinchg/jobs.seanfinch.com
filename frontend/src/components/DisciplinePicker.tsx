@@ -45,7 +45,7 @@ export default function DisciplinePicker({
                   discipline genuinely has no matches yet" -- both are
                   accurate in the moment, and the real count replaces it the
                   instant the fetch resolves. */}
-              <span className="mt-1 block text-xs text-ultra-light-mode/50">
+              <span className="mt-1 block text-xs text-ultra-light-mode/60">
                 {counts[option.key] ?? 0} roles
               </span>
             </button>

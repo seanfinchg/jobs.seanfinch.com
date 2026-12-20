@@ -10,12 +10,15 @@
       content="Live, self-updating dashboard of matched job postings, refreshed daily."
     />
     <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
     <link rel="alternate" type="application/json" href="/data.json" title="Job postings (JSON)" />
-    <!-- The app fetches these with fetch("data.json") only after its script has loaded and
-         run; preloading starts the requests during HTML parse. crossorigin="anonymous"
-         matches fetch()'s default same-origin credentials so the preload is reused, not
-         downloaded twice. -->
-    <link rel="preload" href="data.json" as="fetch" crossorigin="anonymous" />
+    <!-- The app fetches these only after its script has loaded and run; preloading starts
+         the requests during HTML parse. crossorigin="anonymous" matches fetch()'s default
+         same-origin credentials so the preload is reused, not downloaded twice. The job rows
+         (data.json or jobs/<field>.json) are not preloaded: which file is needed depends on
+         the discipline picked, and the picker itself only needs field-counts.json. -->
+    <link rel="preload" href="field-counts.json" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="fields.json" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="meta.json" as="fetch" crossorigin="anonymous" />
   </head>

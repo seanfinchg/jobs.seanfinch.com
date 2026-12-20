@@ -12,6 +12,8 @@ node_modules/
 frontend/public/data.json
 frontend/public/meta.json
 frontend/public/fields.json
+frontend/public/field-counts.json
+frontend/public/jobs/
 frontend/dist/
 
 # Real Netlify secrets for whichever machine runs `docker compose up` --

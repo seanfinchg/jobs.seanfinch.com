@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { FieldsSchema, JobsSchema, MetaSchema, type FieldMeta, type Job } from "@/types";
+import {
+  FieldCountsSchema,
+  FieldsSchema,
+  JobsSchema,
+  MetaSchema,
+  type FieldCounts,
+  type FieldMeta,
+  type Job,
+} from "@/types";
 import StatsBar from "@/components/StatsBar";
 import FilterBar from "@/components/FilterBar";
 import JobTable from "@/components/JobTable";
 import FeaturedToday from "@/components/FeaturedToday";
 import ExternalSearchLinks from "@/components/ExternalSearchLinks";
 import CompanyTracker from "@/components/CompanyTracker";
-import BuildStamp from "@/components/BuildStamp";
+import SiteFooter from "@/components/SiteFooter";
 import DisciplinePicker from "@/components/DisciplinePicker";
 import RolePicker from "@/components/RolePicker";
 import { buildLocationTree, locationTagsFor } from "@/lib/location";
@@ -52,6 +60,25 @@ function disciplineFieldSlugs(discipline: string | null, fields: FieldMeta[]): s
   return fields
     .filter((f) => f.slug !== "finance" && f.slug !== "mechanical-engineering")
     .map((f) => f.slug);
+}
+
+// Which file holds the rows a discipline needs. A single-field discipline
+// (finance, mechanical-engineering) loads only jobs/<slug>.json, a few KB; a
+// multi-field one (cs, everything) loads data.json, since its fields overlap
+// and together cover nearly every row anyway.
+function jobsSourceFor(discipline: string, fields: FieldMeta[]): string {
+  const slugs = disciplineFieldSlugs(discipline, fields);
+  const only = slugs.length === 1 ? slugs[0] : undefined;
+  return only ? `jobs/${only}.json` : "data.json";
+}
+
+// Distinct jobs matching any of `slugs`. Combos are disjoint (each job sits in
+// exactly one), so summing the ones that intersect never double-counts a job
+// that matches several fields.
+function countFromCombos(counts: FieldCounts, slugs: string[]): number {
+  return counts.combos
+    .filter((c) => c.fields.some((f) => slugs.includes(f)))
+    .reduce((sum, c) => sum + c.count, 0);
 }
 
 // The role-picker page's options for a given discipline: if it spans several
@@ -164,6 +191,9 @@ function makeMatcher(state: FilterState) {
 
 export default function App(): React.JSX.Element {
   const [jobs, setJobs] = useState<Job[]>([]);
+  // undefined while loading, null if field-counts.json is missing (an older
+  // export): then the picker falls back to counting the full data.json.
+  const [fieldCounts, setFieldCounts] = useState<FieldCounts | null | undefined>(undefined);
   const [fields, setFields] = useState<FieldMeta[]>([]);
   const [search, setSearch] = useState("");
   const [locationTags, setLocationTags] = useState<string[]>([]);
@@ -228,21 +258,52 @@ export default function App(): React.JSX.Element {
     setRoles([]);
   }
 
+  // The job rows load only once a discipline is known, and only the file that
+  // discipline needs (see jobsSourceFor) -- the first-launch picker screen
+  // used to download the whole data.json just to show three counts. Waits for
+  // field-counts.json (tiny, preloaded): if it is missing the export predates
+  // the per-field files, so data.json is the only safe source for every view.
+  const jobsSource =
+    fieldCounts === undefined
+      ? null
+      : fieldCounts === null
+        ? "data.json"
+        : discipline !== null
+          ? jobsSourceFor(discipline, fields)
+          : null;
+
   useEffect(() => {
-    fetch("data.json")
+    if (jobsSource === null) return;
+    let current = true;
+    fetch(jobsSource)
       .then((res) => {
-        if (!res.ok) throw new Error(`data.json ${res.status}`);
+        if (!res.ok) throw new Error(`${jobsSource} ${res.status}`);
         return res.json();
       })
       .then((body: unknown) => {
         const parsed = JobsSchema.safeParse(body);
         if (!parsed.success) {
           const where = parsed.error.issues[0]?.path.join(".") ?? "root";
-          throw new Error(`data.json has an unexpected shape (at ${where})`);
+          throw new Error(`${jobsSource} has an unexpected shape (at ${where})`);
         }
-        setJobs(parsed.data);
+        if (current) {
+          setJobs(parsed.data);
+          setError(null);
+        }
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+      .catch((err: unknown) => {
+        if (current) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      current = false;
+    };
+  }, [jobsSource]);
+
+  useEffect(() => {
+    fetch("field-counts.json")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: unknown) => setFieldCounts(FieldCountsSchema.safeParse(body).data ?? null))
+      .catch(() => setFieldCounts(null));
 
     // meta.json is a nice-to-have (when the pipeline last actually ran, as
     // opposed to StatsBar's "newest match" which only reflects the newest
@@ -276,10 +337,12 @@ export default function App(): React.JSX.Element {
     const counts: Record<string, number> = {};
     for (const { key } of DISCIPLINE_FILTER_OPTIONS) {
       const slugs = disciplineFieldSlugs(key, fields);
-      counts[key] = jobs.filter((job) => job.matched_fields.some((f) => slugs.includes(f))).length;
+      counts[key] = fieldCounts
+        ? countFromCombos(fieldCounts, slugs)
+        : jobs.filter((job) => job.matched_fields.some((f) => slugs.includes(f))).length;
     }
     return counts;
-  }, [jobs, fields]);
+  }, [jobs, fields, fieldCounts]);
 
   // The discipline gate: a hard pre-filter, not one of the skippable
   // FilterDim checks below -- nothing needs to see counts "as if discipline
@@ -479,7 +542,7 @@ export default function App(): React.JSX.Element {
 
         {error && (
           <p className="mb-6 rounded-md border border-status-critical/40 bg-status-critical/10 px-4 py-3 text-status-critical">
-            couldn't load data.json: {error}
+            couldn't load the job data: {error}
           </p>
         )}
 
@@ -652,12 +715,7 @@ export default function App(): React.JSX.Element {
           />
         </div>
 
-        <footer className="mt-8 border-t border-white/10 pt-4 text-xs text-ultra-light-mode/40">
-          <a href="/llms.txt" className="underline underline-offset-4 hover:text-light-mode">
-            Data / API
-          </a>
-          <BuildStamp />
-        </footer>
+        <SiteFooter className="mt-8" />
       </div>
     </div>
   );

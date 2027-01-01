@@ -7,7 +7,7 @@ All project documentation lives here. The repo root keeps only the files GitHub 
 | Doc | What it covers |
 | --- | --- |
 | [getting-started.md](getting-started.md) | Zero to first pull request: setup, live data, a safe one-board scrape, Windows notes, PR flow |
-| [good-first-tasks.md](good-first-tasks.md) | Ten approachable tasks with file pointers and acceptance criteria |
+| [good-first-tasks.md](good-first-tasks.md) | Nine approachable tasks with file pointers and acceptance criteria |
 
 ## How it works
 

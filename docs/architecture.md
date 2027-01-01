@@ -103,7 +103,7 @@ Two identifiers, two jobs:
 
 ## Dashboard export
 
-`dashboard.export_data` selects an allowlist of columns (`PUBLIC_FIELDS`) for jobs that are not closed or skipped, adds computed fields (`apply_urls`, `featured`, `defense`), and writes three files to `frontend/public/`. Nothing outside the allowlist leaves the database. The shape is a public contract: [data-contract.md](data-contract.md).
+`dashboard.export_data` selects an allowlist of columns (`PUBLIC_FIELDS`) for jobs that are not closed or skipped, adds computed fields (`apply_urls`, `featured`, `defense`), and writes `data.json`, `meta.json` and `fields.json` to `frontend/public/`, plus the derived `field-counts.json` and `jobs/<slug>.json` that let the first screen skip the full download. Nothing outside the allowlist leaves the database. The shape is a public contract: [data-contract.md](data-contract.md).
 
 `featured.py` and `defense.py` are hand-maintained company lists behind the `featured` and `defense` flags. Matching is exact, case-insensitive, on the company name.
 
@@ -119,7 +119,8 @@ src/components/     FilterBar, JobTable, StatsBar, DisciplinePicker, RolePicker,
                     LocationTreeFilter, MultiSelectDropdown, FeaturedToday, ...
 src/lib/            small helpers: date, location, company, applied-state sync
 public/             static files; data.json, meta.json, fields.json are generated
-netlify/            serverless function behind application tracking
+netlify/            serverless functions: the public read API (api.mts) and
+                    cross-device applied-state sync (applied.mts)
 ```
 
 The site is static: `npm run build` produces `frontend/dist`, and Netlify serves it. Filtering and sorting happen in the browser over the downloaded JSON. For the public API description, see [/llms.txt](https://jobs.seanfinch.com/llms.txt) and [/openapi.json](https://jobs.seanfinch.com/openapi.json).

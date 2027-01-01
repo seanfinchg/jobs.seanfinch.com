@@ -32,6 +32,9 @@ From `backend/`:
 ```
 pip install -r requirements-lock.txt -r requirements-dev-lock.txt
 pip install --no-deps -e ".[dev]"
+ruff format --check .
+ruff check .
+pyright
 python -m pytest
 ```
 
@@ -39,10 +42,14 @@ From `frontend/`, if you touched the dashboard:
 
 ```
 npm ci
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
 npm run build
 ```
 
-CI runs backend tests, the frontend build, and secret and dependency scans. A first-time contributor's workflows need the maintainer's approval before they run, so a check that sits pending after you open the PR is normal.
+CI runs all of the above, plus a container build, secret and dependency scans, and a check that new commits carry no AI credit or personal data. A first-time contributor's workflows need the maintainer's approval before they run, so a check that sits pending after you open the PR is normal.
 
 ## Ground rules
 

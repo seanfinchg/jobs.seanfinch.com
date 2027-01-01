@@ -40,7 +40,7 @@ pip install --no-deps -e ".[dev]"
 python -m pytest
 ```
 
-Expected: the whole suite passes in a few seconds, with no network access (191 tests at the time of writing; the count drifts). `.venv/` is gitignored.
+Expected: the whole suite passes in a few seconds, with no network access (200 tests at the time of writing; the count drifts). `.venv/` is gitignored.
 
 The lock files pin exact versions on purpose. If `pip install` fails on a pin, tell us in an issue rather than loosening it.
 
@@ -96,7 +96,7 @@ python -m jobfinder run --profile scratch    # one board, a few seconds
 python -m jobfinder dashboard                # writes ../frontend/public/*.json from the local DB
 ```
 
-On a verification run this fetched 397 postings from the board and stored 9 that passed the filters. The results land in `backend/jobfinder.db` (gitignored). Delete the DB and the scratch profile when you are done; note that `jobfinder dashboard` overwrites the three files in `frontend/public/`, so re-download the live ones afterward if you want the full data set back.
+On a verification run this fetched 397 postings from the board and stored 9 that passed the filters. The results land in `backend/jobfinder.db` (gitignored). Delete the DB and the scratch profile when you are done; note that `jobfinder dashboard` overwrites the files in `frontend/public/`, including `field-counts.json` and `jobs/`. To get the full data set back, re-download the three live files and delete `field-counts.json` and `jobs/`, or the first screen will show the scratch counts.
 
 To check whether a company is on a supported ATS before adding it to a board list:
 

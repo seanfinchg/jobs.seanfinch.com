@@ -21,6 +21,7 @@ import RolePicker from "@/components/RolePicker";
 import { buildLocationTree, locationTagsFor } from "@/lib/location";
 import { relativeDate } from "@/lib/date";
 import { canonicalCompanyName } from "@/lib/company";
+import { parseFilterState, serializeFilterState, type UrlFilterState } from "@/lib/urlState";
 
 // Onboarding is two screens, not one: pick a top-level discipline, then a
 // role within it. Both persist to localStorage independently so a returning
@@ -189,20 +190,40 @@ function makeMatcher(state: FilterState) {
   };
 }
 
+// How long the URL waits after the last filter change before it is rewritten.
+// Typing in the search box changes state on every keystroke, and Safari throws
+// once a page calls history.replaceState too many times in a short window.
+const URL_SYNC_DELAY_MS = 250;
+
+// Filters a shared or reloaded link asked for. Read once, on first render; a
+// discipline the dashboard does not offer is dropped rather than trusted.
+function readUrlFilters(): Partial<UrlFilterState> {
+  if (typeof window === "undefined") return {};
+  const state = parseFilterState(window.location.search);
+  if (
+    state.discipline !== undefined &&
+    !DISCIPLINE_FILTER_OPTIONS.some((d) => d.key === state.discipline)
+  ) {
+    delete state.discipline;
+  }
+  return state;
+}
+
 export default function App(): React.JSX.Element {
+  const [urlFilters] = useState(readUrlFilters);
   const [jobs, setJobs] = useState<Job[]>([]);
   // undefined while loading, null if field-counts.json is missing (an older
   // export): then the picker falls back to counting the full data.json.
   const [fieldCounts, setFieldCounts] = useState<FieldCounts | null | undefined>(undefined);
   const [fields, setFields] = useState<FieldMeta[]>([]);
-  const [search, setSearch] = useState("");
-  const [locationTags, setLocationTags] = useState<string[]>([]);
-  const [roles, setRoles] = useState<string[]>([]);
-  const [levels, setLevels] = useState<string[]>([]);
-  const [gradYears, setGradYears] = useState<string[]>([]);
-  const [topOnly, setTopOnly] = useState(false);
-  const [salaryMin, setSalaryMin] = useState<number | null>(null);
-  const [hideDefense, setHideDefense] = useState(false);
+  const [search, setSearch] = useState(urlFilters.search ?? "");
+  const [locationTags, setLocationTags] = useState<string[]>(urlFilters.locationTags ?? []);
+  const [roles, setRoles] = useState<string[]>(urlFilters.roles ?? []);
+  const [levels, setLevels] = useState<string[]>(urlFilters.levels ?? []);
+  const [gradYears, setGradYears] = useState<string[]>(urlFilters.gradYears ?? []);
+  const [topOnly, setTopOnly] = useState(urlFilters.topOnly ?? false);
+  const [salaryMin, setSalaryMin] = useState<number | null>(urlFilters.salaryMin ?? null);
+  const [hideDefense, setHideDefense] = useState(urlFilters.hideDefense ?? false);
   const [error, setError] = useState<string | null>(null);
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   // The filter rail is a permanent left column at lg+, but on a phone it
@@ -211,12 +232,50 @@ export default function App(): React.JSX.Element {
   // card appears. Below lg it's a hidden-by-default full-screen sheet
   // instead, opened from a single "Filters" button.
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  // A link that names a discipline opens straight on the results, skipping
+  // the onboarding pickers, and leaves the visitor's own saved choice alone.
   const [discipline, setDiscipline] = useState<string | null>(() =>
-    typeof window === "undefined" ? EVERYTHING : window.localStorage.getItem(DISCIPLINE_KEY),
+    typeof window === "undefined"
+      ? EVERYTHING
+      : (urlFilters.discipline ?? window.localStorage.getItem(DISCIPLINE_KEY)),
   );
   const [roleChoice, setRoleChoice] = useState<string | null>(() =>
-    typeof window === "undefined" ? ALL_ROLES : window.localStorage.getItem(ROLE_KEY),
+    typeof window === "undefined" || urlFilters.discipline !== undefined
+      ? ALL_ROLES
+      : window.localStorage.getItem(ROLE_KEY),
   );
+
+  // Mirror the filters into the query string (replaceState, so filter changes
+  // don't pile up in the back button) -- a reload keeps them and the address
+  // bar is always a link to exactly this view.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const { pathname, search: currentQuery, hash } = window.location;
+      const query = serializeFilterState(
+        {
+          discipline,
+          search,
+          locationTags,
+          roles,
+          levels,
+          gradYears,
+          topOnly,
+          salaryMin,
+          hideDefense,
+        },
+        currentQuery,
+      );
+      if (query === currentQuery) return;
+      try {
+        window.history.replaceState(window.history.state, "", `${pathname}${query}${hash}`);
+      } catch {
+        // Over the browser's replaceState rate limit: the next change retries.
+      }
+    }, URL_SYNC_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [discipline, search, locationTags, roles, levels, gradYears, topOnly, salaryMin, hideDefense]);
 
   function chooseDiscipline(key: string): void {
     window.localStorage.setItem(DISCIPLINE_KEY, key);

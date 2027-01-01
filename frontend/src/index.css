@@ -52,3 +52,17 @@
     }
   }
 }
+
+/* Visitors who ask the OS for less motion get the content without the
+   entrance fade or the marquee. FeaturedToday also switches its track to a
+   static wrapped row; this is the catch-all for everything else. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

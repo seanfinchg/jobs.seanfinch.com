@@ -1,0 +1,23 @@
+{
+  // Unit tests for the pure helpers in src/lib, run by node:test (`npm test`).
+  // Kept out of tsconfig.json so node's types never reach the browser code,
+  // and not a project reference, since tsconfig.json already owns the modules
+  // these tests import.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src/**/*.test.ts"]
+}

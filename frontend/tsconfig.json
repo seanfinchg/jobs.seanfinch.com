@@ -30,5 +30,7 @@
     }
   },
   "include": ["src"],
+  // Unit tests run under node:test and are typechecked by tsconfig.test.json.
+  "exclude": ["src/**/*.test.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -699,3 +699,115 @@ def test_run_abandons_a_hung_board_and_still_finishes_the_rest(
     assert health["fine"]["last_ok"] is not None
     progress = json.loads(Path(str(db_path) + ".scrape-progress.json").read_text())
     assert progress["boards_done"] == 2
+
+
+def _write_yaml(path: Path, data: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data))
+
+
+def _layered_profiles_dir(tmp_path: Path) -> Path:
+    """A synthetic profiles/ tree: one level, two fields and a persona that
+    uses all three, each tagging its patterns with its own layer name so the
+    merged order is visible in the result."""
+    profiles_dir = tmp_path / "profiles"
+    _write_yaml(
+        profiles_dir / "levels" / "lvl.yaml",
+        {"filters": {"title_exclude": ["level-x"], "body_exclude": ["level-body"]}},
+    )
+    _write_yaml(
+        profiles_dir / "fields" / "alpha.yaml",
+        {"filters": {"title_include": ["alpha-in"], "title_exclude": ["alpha-x"]}},
+    )
+    _write_yaml(
+        profiles_dir / "fields" / "beta.yaml",
+        {"filters": {"title_include": ["beta-in"], "title_exclude": ["beta-x"]}},
+    )
+    _write_yaml(
+        profiles_dir / "layered.yaml",
+        {
+            "level": "lvl",
+            "fields": ["alpha", "beta"],
+            "filters": {
+                "title_exclude": ["persona-x"],
+                "location_include": ["persona-loc"],
+            },
+        },
+    )
+    return profiles_dir
+
+
+def test_load_profile_merges_level_then_fields_then_persona_in_order(tmp_path: Path) -> None:
+    profile = engine.load_profile("layered", _layered_profiles_dir(tmp_path))
+    filters = profile.get("filters")
+    assert filters is not None
+
+    assert filters.get("title_exclude") == ["level-x", "alpha-x", "beta-x", "persona-x"]
+    assert filters.get("title_include") == ["alpha-in", "beta-in"]
+    assert filters.get("location_include") == ["persona-loc"]
+    assert filters.get("body_exclude") == ["level-body"]
+    # Every list key is present after a merge, even when no layer set it.
+    assert filters.get("location_exclude") == []
+
+
+def test_load_profile_field_order_follows_the_profiles_fields_list(tmp_path: Path) -> None:
+    profiles_dir = _layered_profiles_dir(tmp_path)
+    _write_yaml(
+        profiles_dir / "reversed.yaml",
+        {"level": "lvl", "fields": ["beta", "alpha"], "filters": {"title_exclude": ["persona-x"]}},
+    )
+
+    filters = engine.load_profile("reversed", profiles_dir).get("filters")
+    assert filters is not None
+    assert filters.get("title_exclude") == ["level-x", "beta-x", "alpha-x", "persona-x"]
+
+
+def test_load_profile_strips_the_level_and_fields_keys(tmp_path: Path) -> None:
+    profile = engine.load_profile("layered", _layered_profiles_dir(tmp_path))
+    assert "level" not in profile
+    assert "fields" not in profile
+
+
+def test_load_profile_with_only_fields_and_no_level(tmp_path: Path) -> None:
+    profiles_dir = _layered_profiles_dir(tmp_path)
+    _write_yaml(
+        profiles_dir / "fields-only.yaml",
+        {"fields": ["alpha"], "filters": {"title_exclude": ["persona-x"]}},
+    )
+
+    filters = engine.load_profile("fields-only", profiles_dir).get("filters")
+    assert filters is not None
+    assert filters.get("title_exclude") == ["alpha-x", "persona-x"]
+    assert filters.get("body_exclude") == []
+
+
+def test_load_profile_without_level_or_fields_keeps_flat_filters(tmp_path: Path) -> None:
+    profiles_dir = _layered_profiles_dir(tmp_path)
+    flat: dict[str, list[str]] = {
+        "title_include": ["flat-in"],
+        "title_exclude": ["flat-x"],
+    }
+    _write_yaml(profiles_dir / "flat.yaml", {"filters": flat})
+
+    # No merge happens, so the filters come back exactly as written: no
+    # level/field patterns leak in and no empty list keys are added.
+    assert engine.load_profile("flat", profiles_dir).get("filters") == flat
+
+
+def test_grad_years_is_expanded_inside_level_and_field_layers(tmp_path: Path) -> None:
+    profiles_dir = tmp_path / "profiles"
+    _write_yaml(
+        profiles_dir / "levels" / "lvl.yaml",
+        {"filters": {"title_exclude": ["class of {grad_years}"]}},
+    )
+    _write_yaml(
+        profiles_dir / "fields" / "alpha.yaml",
+        {"filters": {"title_include": ["engineer {grad_years}"]}},
+    )
+    _write_yaml(profiles_dir / "grads.yaml", {"level": "lvl", "fields": ["alpha"]})
+
+    filters = engine.load_profile("grads", profiles_dir).get("filters")
+    assert filters is not None
+    pattern = classify.grad_year_pattern()
+    assert filters.get("title_exclude") == [f"class of {pattern}"]
+    assert filters.get("title_include") == [f"engineer {pattern}"]

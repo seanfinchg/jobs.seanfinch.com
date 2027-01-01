@@ -229,7 +229,11 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
             {visible.map((job) => {
               const posted = relativeDate(displayDate(job));
               return (
-                <tr key={job.id} className="border-b border-white/5 hover:bg-white/5">
+                <tr
+                  key={job.id}
+                  data-job-id={job.id}
+                  className="border-b border-white/5 hover:bg-white/5"
+                >
                   <td className="px-4 py-3">
                     {job.featured && (
                       <span title="Featured company" className="mr-1 text-status-warning">
@@ -290,7 +294,11 @@ export default function JobTable({ jobs, fields }: JobTableProps): React.JSX.Ele
         {visible.map((job) => {
           const posted = relativeDate(displayDate(job));
           return (
-            <div key={job.id} className="rounded-lg border border-white/10 p-4">
+            <div
+              key={job.id}
+              data-job-id={job.id}
+              className="rounded-lg border border-white/10 p-4"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-jost text-base font-medium text-light-mode">

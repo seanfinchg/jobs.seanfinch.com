@@ -39,4 +39,16 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // src/**/*.test.ts sit outside tsconfig.json on purpose (see tsconfig.test.json),
+    // so the project service can't find them; point typed linting at their own config.
+    files: ["src/**/*.test.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: ["./tsconfig.test.json"],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
 );

@@ -95,16 +95,17 @@ export default function FeaturedToday({ jobs }: FeaturedTodayProps): React.JSX.E
           -50% and loop seamlessly -- the animation pauses on hover via
           group-hover so a reader can actually catch a chip mid-scroll. The
           duration is the one inline style: it scales with a runtime chip
-          count, which no static class can express. */}
+          count, which no static class can express. With reduced motion the
+          track stops, wraps, and drops the duplicate copy instead. */}
       <div
-        className="flex w-max gap-2 px-3 animate-marquee group-hover:[animation-play-state:paused]"
+        className="flex w-max gap-2 px-3 animate-marquee group-hover:[animation-play-state:paused] motion-reduce:w-auto motion-reduce:animate-none motion-reduce:flex-wrap"
         style={{ animationDuration: `${Math.max(20, spotlights.length * 4)}s` }}
       >
         {spotlights.map((s) => chip(s, `a-${s.company}-${s.day}`))}
         {/* Second copy exists purely so the track can translate -50% and
             loop seamlessly -- a screen reader or text-scraping agent has no
             use for the same content twice, so it's hidden from both. */}
-        <div aria-hidden="true" className="contents">
+        <div aria-hidden="true" className="contents motion-reduce:hidden">
           {spotlights.map((s) => chip(s, `b-${s.company}-${s.day}`))}
         </div>
       </div>

@@ -11,10 +11,12 @@ the engine itself doesn't know what a "new grad" or a "senior" title is.
 
 ## `include` (optional)
 
-Path to a YAML file (relative to the repo root) containing its own `boards:`
-key. Lets a board/company list be shared across profiles instead of copy-pasted.
-The profile's own `boards:` (if any) is appended per-adapter after the
-included list, not replaced.
+A path, or a list of paths, to YAML files containing their own `boards:` key,
+relative to `backend/` (for example `boards/broad-tech.yaml`). Lets a
+board/company list be shared across profiles instead of copy-pasted. With a
+list, the files' boards are concatenated per adapter in the order given. The
+profile's own `boards:` (if any) is appended per-adapter after the included
+lists, not replaced.
 
 ## `level` / `fields` (optional)
 

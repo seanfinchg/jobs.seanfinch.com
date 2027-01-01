@@ -1,18 +1,15 @@
 # Good first tasks
 
-Concrete, approachable work. "Safe first PR" means it touches no pipeline logic and is hard to break. Comment on or open an issue before starting so two people do not take the same one. Read [getting-started.md](getting-started.md) first.
+Concrete, approachable work. Earlier tasks for layer merging, the featured and defense lists, and migration upgrades are done. "Safe first PR" means it touches no pipeline logic and is hard to break. Comment on or open an issue before starting so two people do not take the same one. Read [getting-started.md](getting-started.md) first.
 
 | # | Task | Safe first PR |
 | --- | --- | --- |
 | 1 | Add companies to the board lists | Yes |
 | 2 | Add a workday adapter fetch test | Yes |
-| 3 | Add a focused test for level plus fields merging | Yes |
-| 4 | Add a new discipline (field YAML) | After one smaller PR |
-| 5 | Tighten the featured and defense list tests | Yes |
-| 6 | Add a migration upgrade test | Yes |
-| 7 | Documentation polish | Yes |
-| 8 | Fix a misclassified title | After one smaller PR |
-| 9 | Add an ATS adapter | No, discuss first |
+| 3 | Add a new discipline (field YAML) | After one smaller PR |
+| 4 | Documentation polish | Yes |
+| 5 | Fix a misclassified title | After one smaller PR |
+| 6 | Add an ATS adapter | No, discuss first |
 
 ## 1. Add companies to the board lists
 
@@ -30,15 +27,7 @@ Only the URL helpers are tested today. Record one real response page from a Work
 
 Done when: new tests pass offline, and the fixture holds no personal data.
 
-## 3. Add a focused test for level plus fields merging
-
-Files: `backend/jobfinder/engine.py` (`load_profile`, `_merge_filters`), `backend/tests/test_engine.py`.
-
-The merge is only exercised through the shipped profiles. Using `tmp_path` and synthetic YAML, write tests that a level layer, two field layers, and a personal layer concatenate list filters in that order, that a profile with neither `level` nor `fields` keeps its flat filters, and that `{grad_years}` is expanded.
-
-Done when: tests fail if the layer order changes, and no production code changed.
-
-## 4. Add a new discipline
+## 3. Add a new discipline
 
 Files: `backend/profiles/fields/<name>.yaml`, [adding-a-field.md](adding-a-field.md), `backend/tests/test_profile_broad_cs.py` for the pattern.
 
@@ -46,23 +35,7 @@ Add a field file with `label`, `filters.title_include` and `title_exclude`, and 
 
 Done when: the new field appears in `fields.json` after `jobfinder dashboard`, tests cover at least three titles that should match and three that should not, and the suite passes.
 
-## 5. Tighten the featured and defense list tests
-
-Files: `backend/jobfinder/featured.py`, `backend/jobfinder/defense.py`, `backend/tests/test_featured.py`, `backend/tests/test_defense.py`.
-
-Add tests for properties that should always hold, such as every entry already being lowercase-normalized through the frozenset construction and `is_featured` handling `None` and empty strings. Propose list additions in an issue rather than editing the lists, since both are editorial.
-
-Done when: new tests pass and the lists are unchanged.
-
-## 6. Add a migration upgrade test
-
-Files: `backend/jobfinder/db.py` (`MIGRATIONS`, `init_schema`), `backend/tests/test_db.py`.
-
-Create a database at schema version 1 by running only the first migration, insert a row, then call `init_schema` and assert the later columns and tables exist and the row survived. Do not edit any shipped migration.
-
-Done when: the test fails if a migration is edited to drop a column or the version bookkeeping breaks.
-
-## 7. Documentation polish
+## 4. Documentation polish
 
 Files: anything under `docs/`, `README.md`, the `*.md` files at the root.
 
@@ -70,7 +43,7 @@ Follow each guide from a clean clone and fix whatever does not work, is unclear,
 
 Done when: links resolve and commands in your diff were run.
 
-## 8. Fix a misclassified title
+## 5. Fix a misclassified title
 
 Files: `backend/jobfinder/classify.py` or a `backend/profiles/fields/*.yaml`, with a test in `backend/tests/test_classify.py` or a `test_profile_*.py`.
 
@@ -78,7 +51,7 @@ Find a real title in the live `data.json` that has the wrong level or field. Fix
 
 Done when: the title classifies correctly, existing classification tests still pass, and the PR lists other titles you checked for regressions.
 
-## 9. Add an ATS adapter
+## 6. Add an ATS adapter
 
 Files: new `backend/jobfinder/adapters/<name>.py`, [adding-an-adapter.md](adding-an-adapter.md).
 

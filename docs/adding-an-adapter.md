@@ -17,15 +17,19 @@ class Adapter(ABC):
     is_native: bool = True
 
     @abstractmethod
-    def fetch(self, board: dict) -> list[RawJob]:
+    def fetch(self, board: Board) -> list[RawJob]:
         """Return every current posting for one board config entry.
 
         Must not filter. Must not raise on a board with zero open
         postings -- only on transport/parse failure, so the engine can log
         the board as unhealthy and move on.
         """
+        raise NotImplementedError
 
-    def fetch_questions(self, job: RawJob) -> list[dict] | None:
+    def fetch_questions(self, job: RawJob) -> list[Question] | None:
+        return None
+
+    def fetch_body(self, job: RawJob) -> str | None:
         return None
 ```
 
@@ -34,7 +38,7 @@ calls unconditionally. Two optional methods let an adapter opt into more,
 each with a safe default so the engine never assumes behavior an adapter
 doesn't provide:
 
-- `fetch_questions(job) -> list[dict] | None` — the application-form
+- `fetch_questions(job) -> list[Question] | None` — the application-form
   question schema, if the ATS exposes one (`greenhouse.py` is the only
   adapter that overrides this today).
 - `fetch_body(job) -> str | None` — a second, per-posting request for ATSes
@@ -64,49 +68,72 @@ class RawJob:
     url: str
     body: str = ""
     posted_at: str | None = None
+    team: str | None = None
 ```
 
-Every field except `body`/`posted_at` is required. `adapter` is always
+Every field except `body`/`posted_at`/`team` is required. `adapter` is always
 `self.name`. `board_token` and `external_id` together make up
 `source_uid` (`models.source_uid()`) — the exact-identity key used for
 closure and to update `last_seen`; get these right or a re-posted job
 will look like a new one every run. `posted_at`, if you can get it, should
 be an ISO 8601 UTC string (see `lever.py`'s `createdAt` conversion below) —
-the dashboard prefers it over `first_seen` when present.
+the dashboard prefers it over `first_seen` when present. Set `team` only
+when the API exposes a department or team label; it feeds the content hash
+used for dedup (see [architecture.md](architecture.md)).
 
 ## 3. The reference implementation
 
 ```python
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-import requests
+from pydantic import TypeAdapter
 
-from jobfinder.adapters.base import Adapter
+from jobfinder.adapters.base import Adapter, ApiModel
 from jobfinder.adapters.registry import register
+from jobfinder.config import Board, required_str
+from jobfinder.http import session
 from jobfinder.models import RawJob
 
 POSTINGS_URL = "https://api.lever.co/v0/postings/{token}?mode=json"
+
+
+class _LeverCategories(ApiModel):
+    location: str | None = ""
+    team: str | None = None
+
+
+class _LeverPosting(ApiModel):
+    id: str | None = ""
+    text: str | None = ""
+    hostedUrl: str | None = ""
+    descriptionPlain: str | None = ""
+    createdAt: float | None = None
+    categories: _LeverCategories | None = None
+
+
+_POSTINGS = TypeAdapter(list[_LeverPosting])
 
 
 @register
 class LeverAdapter(Adapter):
     name = "lever"
 
-    def fetch(self, board: dict) -> list[RawJob]:
-        token = board["token"]
+    def fetch(self, board: Board) -> list[RawJob]:
+        token = required_str(board, "token")
         company = board.get("company", token)
 
-        resp = requests.get(POSTINGS_URL.format(token=token), timeout=15)
+        resp = session.get(POSTINGS_URL.format(token=token), timeout=15)
         resp.raise_for_status()
-        postings = resp.json()
+        postings = _POSTINGS.validate_python(resp.json())
 
-        jobs = []
+        jobs: list[RawJob] = []
         for item in postings:
-            created_ms = item.get("createdAt")
+            created_ms = item.createdAt
+            categories = item.categories or _LeverCategories(location="")
             posted_at = (
-                datetime.fromtimestamp(created_ms / 1000, tz=timezone.utc).isoformat()
+                datetime.fromtimestamp(created_ms / 1000, tz=UTC).isoformat()
                 if created_ms
                 else None
             )
@@ -115,12 +142,13 @@ class LeverAdapter(Adapter):
                     adapter=self.name,
                     company=company,
                     board_token=token,
-                    external_id=item.get("id", ""),
-                    title=item.get("text", ""),
-                    location=(item.get("categories") or {}).get("location", ""),
-                    url=item.get("hostedUrl", ""),
-                    body=item.get("descriptionPlain", "") or "",
+                    external_id=item.id or "",
+                    title=item.text or "",
+                    location=categories.location or "",
+                    url=item.hostedUrl or "",
+                    body=item.descriptionPlain or "",
                     posted_at=posted_at,
+                    team=categories.team or None,
                 )
             )
         return jobs
@@ -128,6 +156,12 @@ class LeverAdapter(Adapter):
 
 Points worth calling out for your own adapter:
 
+- **Declare the response shape with `ApiModel`** (`adapters/base.py`), a
+  pydantic model that lists only the fields you read. A response that
+  doesn't fit raises a validation error, which the engine records as an
+  unhealthy board.
+- **Use the shared `session` from `jobfinder/http.py`**, not `requests`
+  directly, so every adapter sends the same User-Agent.
 - **`@register` is the entire wiring step.** It writes `cls` into
   `registry.py`'s `_REGISTRY` dict keyed by `cls.name`, decorator-applied
   at class-definition time. There's no second config file to update — as
@@ -152,8 +186,9 @@ Points worth calling out for your own adapter:
 that happens in exactly one place — `adapters/__init__.py`:
 
 ```python
-from jobfinder.adapters import (  # noqa: F401
+from jobfinder.adapters import (
     ashby,
+    bamboohr,
     greenhouse,
     lever,
     manual,
@@ -163,9 +198,16 @@ from jobfinder.adapters import (  # noqa: F401
     workable,
     workday,
 )
+
+__all__ = [
+    "ashby",
+    "bamboohr",
+    ...
+]
 ```
 
-Add your new module's name to this import list, alphabetically. Nothing
+Add your new module's name to the import list and to `__all__`,
+alphabetically. Nothing
 else in the engine, `db.py`, or `scoring.py` needs to know your adapter
 exists.
 
@@ -193,7 +235,10 @@ Reference: `tests/test_lever.py` + `tests/fixtures/lever_sample.json`.
 
 ```python
 import json
+from collections.abc import Callable
 from pathlib import Path
+
+import pytest
 
 from jobfinder.adapters import lever
 
@@ -201,19 +246,26 @@ FIXTURE = Path(__file__).parent / "fixtures" / "lever_sample.json"
 
 
 class _FakeResponse:
-    def __init__(self, payload):
+    def __init__(self, payload: object) -> None:
         self._payload = payload
 
-    def raise_for_status(self):
+    def raise_for_status(self) -> None:
         pass
 
-    def json(self):
+    def json(self) -> object:
         return self._payload
 
 
-def test_fetch_parses_jobs(monkeypatch):
+def _respond(payload: object) -> Callable[..., _FakeResponse]:
+    def fake(*args: object, **kwargs: object) -> _FakeResponse:
+        return _FakeResponse(payload)
+
+    return fake
+
+
+def test_fetch_parses_jobs(monkeypatch: pytest.MonkeyPatch) -> None:
     payload = json.loads(FIXTURE.read_text())
-    monkeypatch.setattr(lever.requests, "get", lambda *a, **k: _FakeResponse(payload))
+    monkeypatch.setattr(lever.session, "get", _respond(payload))
 
     jobs = lever.LeverAdapter().fetch({"company": "Acme", "token": "acme"})
 
@@ -226,13 +278,14 @@ def test_fetch_parses_jobs(monkeypatch):
     assert job.url == "https://jobs.lever.co/acme/abc-123"
     assert "Python" in job.body
     assert job.posted_at is not None
+    assert job.team == "Security"
 ```
 
 The fixture is a real (trimmed) response captured from the live endpoint.
 Every adapter is verified against its real live API at least once before
 being considered done, and the fixture that regression tests run against
 should come from that real response, not a hand-typed guess at the shape.
-`monkeypatch.setattr(<module>.requests, "get", ...)` is the standard
+`monkeypatch.setattr(<module>.session, "get", ...)` is the standard
 fake-the-transport pattern across every adapter test in this repo — copy
 it rather than inventing a mocking approach per adapter.
 
@@ -242,7 +295,8 @@ it rather than inventing a mocking approach per adapter.
   script or REPL call is fine — it doesn't need to be automated).
 - A fixture captured from that real call, and a test asserting `fetch()`
   parses it correctly.
-- Registered in `adapters/__init__.py`.
+- Registered in `adapters/__init__.py`, and named in `tests/test_registry.py`
+  if it should be guaranteed present.
 - [profile-schema.md](profile-schema.md) updated if your adapter needs board-config keys
   beyond the universal `token`/`company`.
 - `pytest` green from `backend/`.

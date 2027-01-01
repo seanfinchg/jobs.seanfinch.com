@@ -42,8 +42,8 @@ doesn't provide:
   question schema, if the ATS exposes one (`greenhouse.py` is the only
   adapter that overrides this today).
 - `fetch_body(job) -> str | None` — a second, per-posting request for ATSes
-  whose list endpoint doesn't include a description (`smartrecruiters`,
-  `bamboohr` and `workable` override it). The engine calls it only for a posting that
+  whose list endpoint doesn't include a description (`smartrecruiters` and
+  `bamboohr` override it). The engine calls it only for a posting that
   already cleared the title/location filters, to bound the extra requests.
   If your list endpoint already includes a description, populate `body`
   directly in `fetch()`, the way `lever.py` does below.

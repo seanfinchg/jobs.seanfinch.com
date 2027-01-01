@@ -334,3 +334,122 @@ def test_set_job_fields_self_registers_a_slug_sync_fields_never_saw(
         conn.execute("SELECT * FROM job_fields WHERE field_slug = 'unregistered-field'").fetchone()
         is not None
     )
+
+
+def _v1_database() -> sqlite3.Connection:
+    """A database as it looked at schema version 1: only the first shipped
+    migration applied, and the version bookkeeping recorded the way
+    init_schema() writes it."""
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    first_version, first_sql = db.MIGRATIONS[0]
+    assert first_version == 1
+    connection.execute("CREATE TABLE schema_version (version INTEGER NOT NULL)")
+    connection.executescript(first_sql)
+    connection.execute("INSERT INTO schema_version (version) VALUES (1)")
+    connection.execute(
+        """INSERT INTO jobs (content_hash, company, title, location, first_seen, last_seen,
+                             status, notes)
+           VALUES ('hash-v1', 'Acme', 'Security Engineer', 'Boston, MA',
+                   '2024-01-01T00:00:00+00:00', '2024-01-02T00:00:00+00:00',
+                   'applied', 'kept across the upgrade')"""
+    )
+    connection.execute(
+        """INSERT INTO sightings (source_uid, content_hash, adapter, board_token, apply_url,
+                                  is_native, last_seen)
+           VALUES ('greenhouse:acme:1', 'hash-v1', 'greenhouse', 'acme',
+                   'https://example.com/1', 1, '2024-01-02T00:00:00+00:00')"""
+    )
+    connection.commit()
+    return connection
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _tables(conn: sqlite3.Connection) -> set[str]:
+    return {
+        row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
+
+
+def _indexes(conn: sqlite3.Connection) -> set[str]:
+    return {
+        row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
+    }
+
+
+def test_upgrading_a_v1_database_adds_every_later_column_and_table() -> None:
+    conn = _v1_database()
+    assert "salary_min" not in _columns(conn, "jobs")
+
+    db.init_schema(conn)
+
+    assert {
+        "salary_min",
+        "salary_max",
+        "level",
+        "matched_fields",
+        "matched_subfields",
+        "grad_year",
+    } <= _columns(conn, "jobs")
+    assert {"fields", "subfields", "job_fields", "job_subfields"} <= _tables(conn)
+    assert {
+        "idx_job_fields_field",
+        "idx_job_subfields_tag",
+        "idx_jobs_status",
+        "idx_sightings_adapter_board",
+    } <= _indexes(conn)
+
+
+def test_upgrading_a_v1_database_keeps_existing_rows() -> None:
+    conn = _v1_database()
+    db.init_schema(conn)
+
+    row = _job_row(conn, "hash-v1")
+    assert row["company"] == "Acme"
+    assert row["title"] == "Security Engineer"
+    assert row["status"] == "applied"
+    assert row["notes"] == "kept across the upgrade"
+    # Columns added by later migrations start empty on old rows.
+    assert row["salary_min"] is None
+    assert row["level"] is None
+    assert row["grad_year"] is None
+
+    sighting = conn.execute(
+        "SELECT * FROM sightings WHERE source_uid = 'greenhouse:acme:1'"
+    ).fetchone()
+    assert sighting["content_hash"] == "hash-v1"
+
+
+def test_upgrading_a_v1_database_records_the_latest_version_once() -> None:
+    conn = _v1_database()
+    db.init_schema(conn)
+
+    versions = [row[0] for row in conn.execute("SELECT version FROM schema_version")]
+    assert versions == [db.MIGRATIONS[-1][0]]
+
+    # A second call must see the recorded version and skip every migration;
+    # re-running an ALTER TABLE ADD COLUMN would raise "duplicate column".
+    db.init_schema(conn)
+    versions = [row[0] for row in conn.execute("SELECT version FROM schema_version")]
+    assert versions == [db.MIGRATIONS[-1][0]]
+
+
+def test_upgraded_v1_database_accepts_new_writes() -> None:
+    conn = _v1_database()
+    db.init_schema(conn)
+
+    content_hash = db.upsert_job(
+        conn, _job(external_id="2", title="Platform Engineer"), profile="p", is_native=True
+    )
+    db.set_job_fields(conn, content_hash, ["security"], [("security", "appsec")])
+
+    assert [row["content_hash"] for row in db.jobs_for_field(conn, "security")] == [content_hash]
+
+
+def test_migration_versions_are_strictly_increasing() -> None:
+    versions = [version for version, _ in db.MIGRATIONS]
+    assert versions == sorted(set(versions))
+    assert versions[0] == 1

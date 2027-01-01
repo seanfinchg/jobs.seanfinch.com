@@ -79,10 +79,8 @@ Fixtures catch regressions. They do not prove an adapter works. Before a change 
 
 - The frontend has no UI tests of any kind. CI runs oxfmt, ESLint, the TypeScript typecheck and the build, but nothing renders a page. Dashboard changes need a manual look in a browser at desktop and phone width.
 - The Workday adapter's `fetch` (pagination, parsing) has no fixture test; only its URL helpers are tested.
-- There is no test that upgrades a database created at an older schema version through the later migrations.
 - The Netlify function in `frontend/netlify/functions/` has no tests.
 - Real-network behavior is untested by design. Rate limits, endpoint changes, and bot protection only show up on a live run.
-- Layer merging in `load_profile` is exercised through the shipped profiles and a few included-board cases, but there is no focused unit test of the level plus fields merge order using synthetic YAML.
 
 Gaps like these are good first contributions; see [good-first-tasks.md](good-first-tasks.md).
 

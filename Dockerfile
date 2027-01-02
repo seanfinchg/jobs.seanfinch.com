@@ -5,10 +5,10 @@
 # worth the extra moving parts.
 #
 # Python comes from the official python image, pinned to the same minor CI
-# tests on (ci.yml). Debian's python3 in node:22-slim is 3.11, which the
+# tests on (ci.yml). Debian's python3 in node:24-slim is 3.11, which the
 # backend does not support (Pydantic rejects typing.TypedDict below 3.12), so
 # Node is copied in from the official node image instead.
-FROM node:22-bookworm-slim AS node
+FROM node:24.24.0-bookworm-slim AS node
 
 FROM python:3.12-slim-bookworm
 

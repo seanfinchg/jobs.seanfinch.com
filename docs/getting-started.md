@@ -5,7 +5,7 @@ From a fresh clone to an open pull request. Every command here was run on a clea
 ## Prerequisites
 
 - Python 3.12 or newer (CI and the container image use 3.12)
-- Node 22 or newer (the frontend declares `engines.node >= 22`)
+- Node 24 or newer (the frontend declares `engines.node >= 24`; mise.toml, CI and the container image use 24.24.0)
 - Git and a GitHub account
 
 You do not need any server, Netlify, or Docker access. Merging to `prod` deploys the site; contributors never touch infrastructure.

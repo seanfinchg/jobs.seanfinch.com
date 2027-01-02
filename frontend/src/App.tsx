@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   FieldCountsSchema,
@@ -232,6 +232,7 @@ export default function App(): React.JSX.Element {
   // card appears. Below lg it's a hidden-by-default full-screen sheet
   // instead, opened from a single "Filters" button.
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const mobileFiltersButtonRef = useRef<HTMLButtonElement>(null);
   // A link that names a discipline opens straight on the results, skipping
   // the onboarding pickers, and leaves the visitor's own saved choice alone.
   const [discipline, setDiscipline] = useState<string | null>(() =>
@@ -547,6 +548,22 @@ export default function App(): React.JSX.Element {
     };
   }, [mobileFiltersOpen]);
 
+  // The sheet covers the whole screen, so closing it would otherwise drop
+  // keyboard focus onto <body>; hand it back to the button that opened it.
+  const closeMobileFilters = useCallback(() => {
+    setMobileFiltersOpen(false);
+    mobileFiltersButtonRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!mobileFiltersOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) closeMobileFilters();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileFiltersOpen, closeMobileFilters]);
+
   const roleFilterDisabled = discipline === null;
 
   if (discipline === null) {
@@ -642,6 +659,7 @@ export default function App(): React.JSX.Element {
             so desktop is untouched. */}
           <div className="mb-4 lg:hidden">
             <button
+              ref={mobileFiltersButtonRef}
               type="button"
               onClick={() => setMobileFiltersOpen(true)}
               className="flex w-full items-center justify-center gap-2 rounded-md border border-white/10 bg-dark-mode px-4 py-3 text-sm font-medium text-ultra-light-mode/80 hover:text-light-mode"
@@ -684,7 +702,7 @@ export default function App(): React.JSX.Element {
                   </h2>
                   <button
                     type="button"
-                    onClick={() => setMobileFiltersOpen(false)}
+                    onClick={closeMobileFilters}
                     className="rounded-md px-3 py-2 text-sm text-ultra-light-mode/70 hover:text-light-mode"
                   >
                     Done
@@ -724,7 +742,7 @@ export default function App(): React.JSX.Element {
                 <div className="shrink-0 border-t border-white/10 px-4 py-3">
                   <button
                     type="button"
-                    onClick={() => setMobileFiltersOpen(false)}
+                    onClick={closeMobileFilters}
                     className="w-full rounded-md bg-accent px-4 py-3 text-sm font-semibold text-ultra-dark-mode"
                   >
                     Show {filtered.length} result{filtered.length === 1 ? "" : "s"}

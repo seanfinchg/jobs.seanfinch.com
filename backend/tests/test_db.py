@@ -453,3 +453,38 @@ def test_migration_versions_are_strictly_increasing() -> None:
     versions = [version for version, _ in db.MIGRATIONS]
     assert versions == sorted(set(versions))
     assert versions[0] == 1
+
+
+def test_a_closed_job_listed_again_reopens(conn: sqlite3.Connection) -> None:
+    job = _job()
+    hash_ = db.upsert_job(conn, job, profile="p", is_native=True, now="t1")
+    db.close_stale_sightings(conn, "greenhouse", "acme", "t2")
+    assert _job_row(conn, hash_)["status"] == "closed"
+
+    db.upsert_job(conn, job, profile="p", is_native=True, now="t3")
+
+    assert _job_row(conn, hash_)["status"] == "new"
+
+
+def test_relisting_keeps_a_status_set_by_a_person(conn: sqlite3.Connection) -> None:
+    job = _job()
+    hash_ = db.upsert_job(conn, job, profile="p", is_native=True, now="t1")
+    db.set_status(conn, hash_, "applied")
+
+    db.upsert_job(conn, job, profile="p", is_native=True, now="t2")
+
+    assert _job_row(conn, hash_)["status"] == "applied"
+
+
+def test_a_retitled_posting_stores_its_new_title_and_keeps_a_known_body(
+    conn: sqlite3.Connection,
+) -> None:
+    hash_ = db.upsert_job(conn, _job(body="original body"), profile="p", is_native=True, now="t1")
+
+    db.upsert_job(
+        conn, _job(title="Senior Security Engineer", body=""), profile="p", is_native=True, now="t2"
+    )
+
+    row = _job_row(conn, hash_)
+    assert row["title"] == "Senior Security Engineer"
+    assert row["body"] == "original body"

@@ -598,6 +598,7 @@ function parseSegment(rawSegment: string): LocationSegment[] {
     .replace(/remote[-\s]friendly,?/gi, " ")
     .replace(/\bremote\b/gi, " ")
     .replace(/\bhybrid\b/gi, " ")
+    .replace(/\bany\s+location\b/gi, " ") // "Any Location / Remote" names no place
     .replace(/:\s*(all|select)\s+locations?$/i, "")
     .trim();
 
@@ -605,13 +606,14 @@ function parseSegment(rawSegment: string): LocationSegment[] {
 
   // Stripping "Remote"/"Hybrid" out of e.g. "France, Remote" or "Toronto,
   // Ontario, CAN - Remote" can leave a stray trailing comma or dash on the
-  // final token ("France," / "CAN -") -- trimmed per-token here rather
-  // than just on the whole string, since a single leftover token still
-  // needs to reach classifyBare/classifyHyphenated clean.
+  // final token ("France," / "CAN -"), or a slash from "X / Remote" -- trimmed
+  // per-token here rather than just on the whole string, since a single
+  // leftover token still needs to reach classifyBare/classifyHyphenated clean.
   const tokens = working
     .split(",")
-    .map((t) => t.replace(/^[\s-]+|[\s-]+$/g, "").trim())
+    .map((t) => t.replace(/^[\s/-]+|[\s/-]+$/g, "").trim())
     .filter(Boolean);
+  if (tokens.length === 0) return [{ raw, city: null, state: null, country: null, remote, hybrid }];
 
   let places: PlaceResult[];
   if (tokens.length > 1) {

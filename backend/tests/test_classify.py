@@ -68,6 +68,15 @@ def test_bare_talent_does_not_false_positive_on_recruiting_titles() -> None:
     assert classify_level("Head of Talent") == "director"
 
 
+def test_junior_titles_classify_as_new_grad() -> None:
+    assert classify_level("Junior Software Engineer") == "new-grad"
+    assert classify_level("AI Lab - Junior Machine Learning Engineer") == "new-grad"
+    assert classify_level("Jr. Data Engineer") == "new-grad"
+    assert classify_level("Software Engineer (Jr)") == "new-grad"
+    assert classify_level("Junior Software Engineering Intern") == "intern"
+    assert classify_level("Senior Software Engineer") == "senior"
+
+
 def test_mlops_and_applied_ai_titles_get_mlops_subfield() -> None:
     assert "mlops" in classify_subfields("Machine Learning Engineer - MLOps Framework")
     assert "mlops" in classify_subfields("Applied AI Engineer, Enterprise")

@@ -87,9 +87,13 @@ LEVEL_PATTERNS: list[tuple[str, str]] = [
     # which would false-positive on HR/recruiting titles ("Talent
     # Acquisition Manager", "Head of Talent") that aren't entry-level
     # engineering roles at all.
+    # "Junior"/"Jr." is the plainest entry-level word of all; without it
+    # ~100 live "Junior Software Engineer" postings fell through to "mid"
+    # and out of the entry-level view. "Senior" is checked earlier, so a
+    # "Senior ... Junior" title still lands in "senior".
     (
         "new-grad",
-        r"new ?grad|university grad|\bgraduate\b|early career|entry[ -]level|\bassociate\b|early talent|emerging talent|exceptional talent|\bl1\b|\bic1\b|\b(i|1)\s*$",
+        r"\bjunior\b|\bjr\b|new ?grad|university grad|\bgraduate\b|early career|entry[ -]level|\bassociate\b|early talent|emerging talent|exceptional talent|\bl1\b|\bic1\b|\b(i|1)\s*$",
     ),
     ("mid", r"\bl2\b|\bic2\b|\b(ii|2)\s*$"),
 ]

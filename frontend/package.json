@@ -40,7 +40,8 @@
     "vite": "8.4.6"
   },
   "overrides": {
-    "minimatch": "11.0.13"
+    "@isaacs/nonrecursive-glob-match": "1.1.14",
+    "minimatch": "11.0.25"
   },
   "engines": {
     "node": ">=24"

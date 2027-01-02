@@ -340,13 +340,22 @@ def upsert_job(
             best_apply_url, best_is_native = job.url, 1
         else:
             best_apply_url, best_is_native = job_row["best_apply_url"], job_row["best_is_native"]
+        # A job closed by close_stale_sightings (one partial or empty fetch is
+        # enough) that is listed again is open again; any status a person set
+        # (applied, skipped) stays. Title and body follow the live posting, since
+        # level and fields are already recomputed from it; an empty body (a failed
+        # lazy body fetch) keeps the stored one.
         conn.execute(
             """UPDATE jobs SET last_seen = ?,
+               status = CASE WHEN status = 'closed' THEN 'new' ELSE status END,
+               title = ?, body = COALESCE(NULLIF(?, ''), body),
                best_apply_url = ?, best_is_native = ?, salary_min = ?, salary_max = ?,
                level = ?, matched_fields = ?, matched_subfields = ?, grad_year = ?
                WHERE content_hash = ?""",
             (
                 now,
+                job.title,
+                job.body,
                 best_apply_url,
                 best_is_native,
                 salary_min,
